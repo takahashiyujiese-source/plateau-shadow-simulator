@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>PLATEAU 日影シミュレーター</title>
+
+  <!-- CesiumJS: 3D地図と影を描画するためのライブラリ -->
+  <script src="https://unpkg.com/cesium@1.125/Build/Cesium/Cesium.js"></script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/cesium@1.125/Build/Cesium/Widgets/widgets.css"
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      font-family: Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    }
+
+    #app {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 左側の設定パネル */
+    #panel {
+      width: 320px;
+      padding: 18px;
+      background: #ffffff;
+      border-right: 1px solid #d7d7d7;
+      overflow-y: auto;
+      z-index: 10;
+    }
+
+    #panel h1 {
+      font-size: 20px;
+      margin: 0 0 8px;
+    }
+
+    #panel p {
+      font-size: 13px;
+      color: #444;
+      line-height: 1.6;
+    }
+
+    .form-row {
+      margin-top: 14px;
+    }
+
+    .form-row label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .form-row input,
+    .form-row button {
+      width: 100%;
+      padding: 10px;
+      font-size: 14px;
+    }
+
+    .button-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .button-row button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      color: #fff;
+      background: #1565c0;
+    }
+
+    .button-row button:hover {
+      background: #0d47a1;
+    }
+
+    #stopButton {
+      background: #666;
+    }
+
+    #stopButton:hover {
+      background: #333;
+    }
+
+    #status {
+      margin-top: 16px;
+      padding: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      background: #f4f7fb;
+      border-radius: 6px;
+    }
+
+    #viewer {
+      flex: 1;
+      height: 100%;
+    }
+
+    .note {
+      margin-top: 18px;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #555;
+      background: #fff8e1;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+    <aside id="panel">
+      <h1>☀️ PLATEAU 日影シミュレーター</h1>
+
+      <p>
+        日付と時刻を指定すると、太陽の位置と建物の影を表示します。
+      </p>
+
+      <div class="form-row">
+        <label for="dateInput">日付</label>
+        <input id="dateInput" type="date" value="2026-06-21" />
+      </div>
+
+      <div class="form-row">
+        <label for="timeInput">時刻（日本時間）</label>
+        <input id="timeInput" type="time" value="12:00" step="60" />
+      </div>
+
+      <div class="button-row">
+        <button id="applyButton">日時を反映</button>
+        <button id="playButton">▶ 再生</button>
+        <button id="stopButton">■ 停止</button>
+      </div>
+
+      <div id="status">
+        読み込み準備中…
+      </div>
+
+      <div class="note">
+        <strong>使い方</strong><br />
+        1. 地図をドラッグして移動します。<br />
+        2. マウスホイールで拡大・縮小します。<br />
+        3. 日付・時刻を変えて「日時を反映」を押します。<br />
+        4. 「再生」を押すと、時刻が進みます。
+      </div>
+
+      <div class="note">
+        <strong>注意</strong><br />
+        このサンプルは「影を見て確認する」ための試作品です。<br />
+        年間発電量や施工設計レベルの判定には、そのための追加計算が必要です。
+      </div>
+    </aside>
+
+    <main id="viewer"></main>
+  </div>
+
+  <script>
+    /************************************************************
+     * 1. ここにPLATEAUの3D TilesのURLを入れます
+     *
+     * 下のURLは例です。必ず実際に取得したtileset.jsonのURLへ
+     * 置き換えてください。
+     ************************************************************/
+    const TILESET_URL =
+  "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/13203-bldg-lod2-latest/tileset.json";
+
+
+    /************************************************************
+     * 2. Cesiumの初期設定
+     ************************************************************/
+    const viewer = new Cesium.Viewer("viewer", {
+      animation: false,
+      timeline: false,
+      baseLayerPicker: true,
+      geocoder: true,
+      homeButton: true,
+      sceneModePicker: true,
+      navigationHelpButton: false,
+      fullscreenButton: true,
+
+      // 影を有効にする
+      shadows: true,
+
+      // 時刻アニメーションを使う
+      shouldAnimate: false
+    });
+
+    // 地球表面にも影を落とす
+    viewer.terrainShadows = Cesium.ShadowMode.ENABLED;
+
+    // 太陽光に合わせた明るさを有効化
+    viewer.scene.globe.enableLighting = true;
+
+    // 影を少し滑らかにする
+    viewer.scene.shadowMap.enabled = true;
+    viewer.scene.shadowMap.softShadows = true;
+
+    // 白っぽい背景にする
+    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#dceeff");
+    // 武蔵野市桜堤2丁目9付近を最初に表示する
+    viewer.camera.setView({
+     destination: Cesium.Cartesian3.fromDegrees(
+      139.5410,  // 経度
+      35.7215,   // 緯度
+      900        // 上空からの高さ（メートル）
+    ),
+    orientation: {
+      heading: Cesium.Math.toRadians(20),
+      pitch: Cesium.Math.toRadians(-45),
+      roll: 0
+     }
+    });
+
+    const statusElement = document.getElementById("status");
+    const dateInput = document.getElementById("dateInput");
+    const timeInput = document.getElementById("timeInput");
+
+    let isPlaying = false;
+    let animationTimer = null;
+
+
+    /************************************************************
+     * 3. 日本時間（JST）で入力した日付・時刻をCesiumの時刻へ反映
+     *
+     * 日本時間 = UTC+9時間
+     * 例: 2026-06-21 12:00 (JST)
+     *     → 2026-06-21 03:00 (UTC)
+     ************************************************************/
+    function setSimulationTimeFromInputs() {
+      const date = dateInput.value;
+      const time = timeInput.value;
+
+      if (!date || !time) {
+        alert("日付と時刻を入力してください。");
+        return;
+      }
+
+      // JavaScriptのDateに「日本時間」として入力
+      const jstText = `${date}T${time}:00+09:00`;
+      const jsDate = new Date(jstText);
+
+      // Cesium形式へ変換
+      const cesiumTime = Cesium.JulianDate.fromDate(jsDate);
+
+      viewer.clock.currentTime = cesiumTime;
+      viewer.clock.shouldAnimate = false;
+
+      statusElement.innerHTML = `
+        <strong>日時を反映しました</strong><br>
+        日本時間：${date} ${time}<br>
+        建物の影を確認してください。
+      `;
+    }
+
+
+    /************************************************************
+     * 4. 現在のCesium時刻を、日本時間の入力欄へ反映
+     ************************************************************/
+    function updateInputsFromSimulationTime() {
+      const jsDateUtc = Cesium.JulianDate.toDate(viewer.clock.currentTime);
+
+      // UTC時刻に9時間を足して日本時間にする
+      const jstDate = new Date(jsDateUtc.getTime() + 9 * 60 * 60 * 1000);
+
+      const yyyy = jstDate.getUTCFullYear();
+      const mm = String(jstDate.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(jstDate.getUTCDate()).padStart(2, "0");
+      const hh = String(jstDate.getUTCHours()).padStart(2, "0");
+      const min = String(jstDate.getUTCMinutes()).padStart(2, "0");
+
+      dateInput.value = `${yyyy}-${mm}-${dd}`;
+      timeInput.value = `${hh}:${min}`;
+    }
+
+
+    /************************************************************
+     * 5. 再生・停止
+     ************************************************************/
+    function startPlayback() {
+      if (isPlaying) return;
+
+      isPlaying = true;
+
+      // 1秒ごとに10分進める
+      animationTimer = setInterval(() => {
+        Cesium.JulianDate.addMinutes(
+          viewer.clock.currentTime,
+          10,
+          viewer.clock.currentTime
+        );
+
+        updateInputsFromSimulationTime();
+
+        statusElement.innerHTML = `
+          <strong>再生中</strong><br>
+          10分ずつ時刻を進めています。<br>
+          日本時間：${dateInput.value} ${timeInput.value}
+        `;
+      }, 1000);
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+
+      if (animationTimer) {
+        clearInterval(animationTimer);
+        animationTimer = null;
+      }
+
+      statusElement.innerHTML = `
+        <strong>停止しました</strong><br>
+        日本時間：${dateInput.value} ${timeInput.value}
+      `;
+    }
+
+
+    /************************************************************
+     * 6. ボタン操作
+     ************************************************************/
+    document.getElementById("applyButton").addEventListener("click", () => {
+      stopPlayback();
+      setSimulationTimeFromInputs();
+    });
+
+    document.getElementById("playButton").addEventListener("click", () => {
+      startPlayback();
+    });
+
+    document.getElementById("stopButton").addEventListener("click", () => {
+      stopPlayback();
+    });
+
+
+    /************************************************************
+     * 7. PLATEAU 3D Tilesを読み込む
+     ************************************************************/
+    async function loadPlateauTiles() {
+      try {
+        if (
+          !TILESET_URL ||
+          TILESET_URL.includes("ここにPLATEAU")
+        ) {
+          throw new Error(
+            "TILESET_URLが未設定です。PLATEAUのtileset.json URLを設定してください。"
+          );
+        }
+
+        statusElement.textContent = "PLATEAUの3D都市モデルを読み込んでいます…";
+
+        const tileset = await Cesium.Cesium3DTileset.fromUrl(TILESET_URL, {
+          maximumScreenSpaceError: 16
+        });
+
+        // 建物に影を作らせ、建物自身も影を受ける
+        tileset.shadows = Cesium.ShadowMode.ENABLED;
+
+        viewer.scene.primitives.add(tileset);
+
+        // 武蔵野市桜堤2丁目9付近へ移動する
+        await viewer.zoomTo(tileset);
+
+        // 初期日時を反映
+        setSimulationTimeFromInputs();
+
+        statusElement.innerHTML = `
+          <strong>読み込み成功</strong><br>
+          日付・時刻を変更して、建物の影を確認してください。
+        `;
+      } catch (error) {
+        console.error(error);
+
+        statusElement.innerHTML = `
+          <strong style="color:#c62828;">読み込みエラー</strong><br>
+          ${error.message}<br><br>
+          F12キーを押して「Console」も確認してください。
+        `;
+      }
+    }
+
+    loadPlateauTiles();
+  </script>
+</body>
+</html>
