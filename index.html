@@ -184,10 +184,14 @@
     /************************************************************
      * 2. Cesiumの初期設定
      ************************************************************/
+    // 無料のOpenStreetMap地図を背景として使う
+const osmProvider = new Cesium.OpenStreetMapImageryProvider({
+  url: "https://tile.openstreetmap.org/"
+});
     const viewer = new Cesium.Viewer("viewer", {
       animation: false,
       timeline: false,
-      baseLayerPicker: true,
+      baseLayer: new Cesium.ImageryLayer(osmProvider),
       geocoder: true,
       homeButton: true,
       sceneModePicker: true,
