@@ -1,4 +1,3 @@
-<!-- GitHub Pages 初回公開確認用 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -7,7 +6,7 @@
 
   <title>PLATEAU 日影シミュレーター</title>
 
-  <!-- CesiumJS: 3D地図と影を描画するためのライブラリ -->
+  <!-- CesiumJS -->
   <script src="https://unpkg.com/cesium@1.125/Build/Cesium/Cesium.js"></script>
   <link
     rel="stylesheet"
@@ -19,7 +18,8 @@
       box-sizing: border-box;
     }
 
-    html, body {
+    html,
+    body {
       width: 100%;
       height: 100%;
       margin: 0;
@@ -32,24 +32,23 @@
       height: 100%;
     }
 
-    /* 左側の設定パネル */
     #panel {
-      width: 320px;
+      width: 340px;
       padding: 18px;
+      overflow-y: auto;
       background: #ffffff;
       border-right: 1px solid #d7d7d7;
-      overflow-y: auto;
       z-index: 10;
     }
 
     #panel h1 {
-      font-size: 20px;
       margin: 0 0 8px;
+      font-size: 20px;
     }
 
     #panel p {
-      font-size: 13px;
       color: #444;
+      font-size: 13px;
       line-height: 1.6;
     }
 
@@ -64,24 +63,42 @@
       font-weight: bold;
     }
 
-    .form-row input,
+    .form-row input[type="text"],
+    .form-row input[type="date"],
+    .form-row input[type="time"],
     .form-row button {
       width: 100%;
       padding: 10px;
       font-size: 14px;
     }
 
+    .checkbox-row label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      cursor: pointer;
+    }
+
     .button-row {
       display: flex;
       gap: 8px;
-      margin-top: 16px;
+      margin-top: 10px;
     }
 
     .button-row button {
       cursor: pointer;
       border: none;
       border-radius: 6px;
-      color: #fff;
+      color: #ffffff;
       background: #1565c0;
     }
 
@@ -89,17 +106,26 @@
       background: #0d47a1;
     }
 
+    #addressButton {
+      background: #2e7d32;
+    }
+
+    #addressButton:hover {
+      background: #1b5e20;
+    }
+
     #stopButton {
-      background: #666;
+      background: #666666;
     }
 
     #stopButton:hover {
-      background: #333;
+      background: #333333;
     }
 
     #status {
       margin-top: 16px;
       padding: 10px;
+      color: #222;
       font-size: 13px;
       line-height: 1.5;
       background: #f4f7fb;
@@ -109,14 +135,15 @@
     #viewer {
       flex: 1;
       height: 100%;
+      min-width: 0;
     }
 
     .note {
       margin-top: 18px;
       padding: 10px;
+      color: #555;
       font-size: 12px;
       line-height: 1.6;
-      color: #555;
       background: #fff8e1;
       border-radius: 6px;
     }
@@ -129,8 +156,29 @@
       <h1>☀️ PLATEAU 日影シミュレーター</h1>
 
       <p>
-        日付と時刻を指定すると、太陽の位置と建物の影を表示します。
+        任意の住所を検索し、対応地域ではPLATEAUの3D建物モデルと日影を表示します。
       </p>
+
+      <div class="form-row">
+        <label for="addressInput">住所・地名</label>
+        <input
+          id="addressInput"
+          type="text"
+          value="東京都武蔵野市桜堤2丁目9"
+          placeholder="例：東京都新宿区西新宿2丁目8"
+        />
+      </div>
+
+      <div class="button-row">
+        <button id="addressButton">住所を表示</button>
+      </div>
+
+      <div class="form-row checkbox-row">
+        <label for="modelToggle">
+          <input id="modelToggle" type="checkbox" checked />
+          3D建物モデルを表示
+        </label>
+      </div>
 
       <div class="form-row">
         <label for="dateInput">日付</label>
@@ -148,22 +196,20 @@
         <button id="stopButton">■ 停止</button>
       </div>
 
-      <div id="status">
-        読み込み準備中…
+      <div id="status">読み込み準備中…</div>
+
+      <div class="note">
+        <strong>3D建物について</strong><br />
+        PLATEAUが配信している自治体では3D建物モデルを表示します。<br />
+        未整備地域では、地図と検索地点のみが表示されます。
       </div>
 
       <div class="note">
         <strong>使い方</strong><br />
-        1. 地図をドラッグして移動します。<br />
-        2. マウスホイールで拡大・縮小します。<br />
-        3. 日付・時刻を変えて「日時を反映」を押します。<br />
-        4. 「再生」を押すと、時刻が進みます。
-      </div>
-
-      <div class="note">
-        <strong>注意</strong><br />
-        このサンプルは「影を見て確認する」ための試作品です。<br />
-        年間発電量や施工設計レベルの判定には、そのための追加計算が必要です。
+        1. 住所・地名を入力します。<br />
+        2. 「住所を表示」を押します。<br />
+        3. 日付・時刻を変更し「日時を反映」を押します。<br />
+        4. 建物を隠したい場合は、3D建物モデルのチェックを外します。
       </div>
     </aside>
 
@@ -171,81 +217,76 @@
   </div>
 
   <script>
-    /************************************************************
-     * 1. ここにPLATEAUの3D TilesのURLを入れます
+    /*****************************************************************
+     * 全国のPLATEAU建築物モデルを対象にする3D Tiles URL
      *
-     * 下のURLは例です。必ず実際に取得したtileset.jsonのURLへ
-     * 置き換えてください。
-     ************************************************************/
-    const TILESET_URL =
-  "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/13203-bldg-lod2-latest/tileset.json";
+     * maxlod2:
+     *   LOD2がある地域はLOD2を使用し、ない場合は利用可能な最高LODを使用
+     *
+     * latest:
+     *   各自治体で利用できる最新整備年度のデータを使用
+     *****************************************************************/
+    const PLATEAU_ALL_BUILDINGS_URL =
+      "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-maxlod2-latest/tileset.json";
 
+    /*****************************************************************
+     * OpenStreetMapを背景地図に使用
+     *****************************************************************/
+    const osmProvider = new Cesium.OpenStreetMapImageryProvider({
+      url: "https://tile.openstreetmap.org/"
+    });
 
-    /************************************************************
-     * 2. Cesiumの初期設定
-     ************************************************************/
-    // 無料のOpenStreetMap地図を背景として使う
-const osmProvider = new Cesium.OpenStreetMapImageryProvider({
-  url: "https://tile.openstreetmap.org/"
-});
+    /*****************************************************************
+     * Cesium初期化
+     *****************************************************************/
     const viewer = new Cesium.Viewer("viewer", {
       animation: false,
       timeline: false,
       baseLayer: new Cesium.ImageryLayer(osmProvider),
-      geocoder: true,
+      geocoder: false,
       homeButton: true,
       sceneModePicker: true,
       navigationHelpButton: false,
       fullscreenButton: true,
-
-      // 影を有効にする
       shadows: true,
-
-      // 時刻アニメーションを使う
       shouldAnimate: false
     });
 
-    // 地球表面にも影を落とす
-    viewer.terrainShadows = Cesium.ShadowMode.ENABLED;
+    // 背景地図を少し控えめにして3D建物を見やすくする
+    const baseMapLayer = viewer.imageryLayers.get(0);
+    baseMapLayer.brightness = 0.82;
+    baseMapLayer.contrast = 1.12;
+    baseMapLayer.saturation = 0.75;
 
-    // 太陽光に合わせた明るさを有効化
+    // 太陽・影・描画設定
     viewer.scene.globe.enableLighting = true;
-
-    // 影を少し滑らかにする
+    viewer.scene.globe.depthTestAgainstTerrain = true;
     viewer.scene.shadowMap.enabled = true;
     viewer.scene.shadowMap.softShadows = true;
+    viewer.terrainShadows = Cesium.ShadowMode.ENABLED;
+    viewer.scene.backgroundColor =
+      Cesium.Color.fromCssColorString("#cfe8ff");
 
-    // 白っぽい背景にする
-    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#dceeff");
-    // 武蔵野市桜堤2丁目9付近を最初に表示する
-    viewer.camera.setView({
-     destination: Cesium.Cartesian3.fromDegrees(
-      139.5410,  // 経度
-      35.7215,   // 緯度
-      900        // 上空からの高さ（メートル）
-    ),
-    orientation: {
-      heading: Cesium.Math.toRadians(20),
-      pitch: Cesium.Math.toRadians(-45),
-      roll: 0
-     }
-    });
-
+    /*****************************************************************
+     * HTML要素
+     *****************************************************************/
     const statusElement = document.getElementById("status");
+    const addressInput = document.getElementById("addressInput");
+    const modelToggle = document.getElementById("modelToggle");
     const dateInput = document.getElementById("dateInput");
     const timeInput = document.getElementById("timeInput");
 
+    /*****************************************************************
+     * 状態管理
+     *****************************************************************/
+    let plateauTileset = null;
+    let addressMarker = null;
     let isPlaying = false;
     let animationTimer = null;
 
-
-    /************************************************************
-     * 3. 日本時間（JST）で入力した日付・時刻をCesiumの時刻へ反映
-     *
-     * 日本時間 = UTC+9時間
-     * 例: 2026-06-21 12:00 (JST)
-     *     → 2026-06-21 03:00 (UTC)
-     ************************************************************/
+    /*****************************************************************
+     * 日本時間の日時をCesiumの時刻に設定
+     *****************************************************************/
     function setSimulationTimeFromInputs() {
       const date = dateInput.value;
       const time = timeInput.value;
@@ -255,32 +296,24 @@ const osmProvider = new Cesium.OpenStreetMapImageryProvider({
         return;
       }
 
-      // JavaScriptのDateに「日本時間」として入力
       const jstText = `${date}T${time}:00+09:00`;
-      const jsDate = new Date(jstText);
+      viewer.clock.currentTime =
+        Cesium.JulianDate.fromDate(new Date(jstText));
 
-      // Cesium形式へ変換
-      const cesiumTime = Cesium.JulianDate.fromDate(jsDate);
-
-      viewer.clock.currentTime = cesiumTime;
       viewer.clock.shouldAnimate = false;
 
       statusElement.innerHTML = `
         <strong>日時を反映しました</strong><br>
-        日本時間：${date} ${time}<br>
-        建物の影を確認してください。
+        日本時間：${date} ${time}
       `;
     }
 
-
-    /************************************************************
-     * 4. 現在のCesium時刻を、日本時間の入力欄へ反映
-     ************************************************************/
+    /*****************************************************************
+     * Cesiumの時刻を、日本時間の入力欄へ反映
+     *****************************************************************/
     function updateInputsFromSimulationTime() {
-      const jsDateUtc = Cesium.JulianDate.toDate(viewer.clock.currentTime);
-
-      // UTC時刻に9時間を足して日本時間にする
-      const jstDate = new Date(jsDateUtc.getTime() + 9 * 60 * 60 * 1000);
+      const utcDate = Cesium.JulianDate.toDate(viewer.clock.currentTime);
+      const jstDate = new Date(utcDate.getTime() + 9 * 60 * 60 * 1000);
 
       const yyyy = jstDate.getUTCFullYear();
       const mm = String(jstDate.getUTCMonth() + 1).padStart(2, "0");
@@ -292,16 +325,16 @@ const osmProvider = new Cesium.OpenStreetMapImageryProvider({
       timeInput.value = `${hh}:${min}`;
     }
 
-
-    /************************************************************
-     * 5. 再生・停止
-     ************************************************************/
+    /*****************************************************************
+     * 時刻再生
+     *****************************************************************/
     function startPlayback() {
-      if (isPlaying) return;
+      if (isPlaying) {
+        return;
+      }
 
       isPlaying = true;
 
-      // 1秒ごとに10分進める
       animationTimer = setInterval(() => {
         Cesium.JulianDate.addMinutes(
           viewer.clock.currentTime,
@@ -313,7 +346,6 @@ const osmProvider = new Cesium.OpenStreetMapImageryProvider({
 
         statusElement.innerHTML = `
           <strong>再生中</strong><br>
-          10分ずつ時刻を進めています。<br>
           日本時間：${dateInput.value} ${timeInput.value}
         `;
       }, 1000);
@@ -333,66 +365,217 @@ const osmProvider = new Cesium.OpenStreetMapImageryProvider({
       `;
     }
 
+    /*****************************************************************
+     * 住所検索
+     *
+     * Nominatim（OpenStreetMap）で住所・地名を緯度経度に変換
+     *****************************************************************/
+    async function searchAddress() {
+      const address = addressInput.value.trim();
 
-    /************************************************************
-     * 6. ボタン操作
-     ************************************************************/
-    document.getElementById("applyButton").addEventListener("click", () => {
+      if (!address) {
+        alert("住所または地名を入力してください。");
+        return;
+      }
+
       stopPlayback();
-      setSimulationTimeFromInputs();
-    });
+      statusElement.textContent = "住所を検索しています…";
 
-    document.getElementById("playButton").addEventListener("click", () => {
-      startPlayback();
-    });
-
-    document.getElementById("stopButton").addEventListener("click", () => {
-      stopPlayback();
-    });
-
-
-    /************************************************************
-     * 7. PLATEAU 3D Tilesを読み込む
-     ************************************************************/
-    async function loadPlateauTiles() {
       try {
-        if (
-          !TILESET_URL ||
-          TILESET_URL.includes("ここにPLATEAU")
-        ) {
+        const url =
+          "https://nominatim.openstreetmap.org/search?format=jsonv2" +
+          "&limit=1" +
+          "&countrycodes=jp" +
+          "&q=" +
+          encodeURIComponent(address);
+
+        const response = await fetch(url, {
+          headers: {
+            "Accept-Language": "ja"
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error("住所検索サービスへ接続できませんでした。");
+        }
+
+        const results = await response.json();
+
+        if (results.length === 0) {
           throw new Error(
-            "TILESET_URLが未設定です。PLATEAUのtileset.json URLを設定してください。"
+            "住所が見つかりませんでした。市区町村名・駅名・町名など、少し短い表現で試してください。"
           );
         }
 
-        statusElement.textContent = "PLATEAUの3D都市モデルを読み込んでいます…";
+        const result = results[0];
+        const longitude = Number(result.lon);
+        const latitude = Number(result.lat);
 
-        const tileset = await Cesium.Cesium3DTileset.fromUrl(TILESET_URL, {
-          maximumScreenSpaceError: 16
+        // 古い検索地点マーカーを消す
+        if (addressMarker) {
+          viewer.entities.remove(addressMarker);
+        }
+
+        // 新しい検索地点に赤いマーカーを置く
+        addressMarker = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(
+            longitude,
+            latitude,
+            15
+          ),
+
+          point: {
+            pixelSize: 14,
+            color: Cesium.Color.RED,
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY
+          },
+
+          label: {
+            text: "検索地点",
+            font: "14px sans-serif",
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            pixelOffset: new Cesium.Cartesian2(0, -28),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY
+          }
         });
 
-        // 建物に影を作らせ、建物自身も影を受ける
-        tileset.shadows = Cesium.ShadowMode.ENABLED;
-
-        viewer.scene.primitives.add(tileset);
-
-        // 武蔵野市桜堤2丁目9付近へ移動する
-        await viewer.zoomTo(tileset);
-
-        // 初期日時を反映
-        setSimulationTimeFromInputs();
+        // 検索地点へ移動
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            longitude,
+            latitude,
+            900
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-50),
+            roll: 0
+          },
+          duration: 2
+        });
 
         statusElement.innerHTML = `
-          <strong>読み込み成功</strong><br>
-          日付・時刻を変更して、建物の影を確認してください。
+          <strong>住所を表示しました</strong><br>
+          ${result.display_name}<br>
+          PLATEAUデータがある地域では、周辺の3D建物が順次表示されます。
         `;
       } catch (error) {
         console.error(error);
 
         statusElement.innerHTML = `
-          <strong style="color:#c62828;">読み込みエラー</strong><br>
-          ${error.message}<br><br>
-          F12キーを押して「Console」も確認してください。
+          <strong style="color:#c62828;">住所検索エラー</strong><br>
+          ${error.message}
+        `;
+      }
+    }
+
+    /*****************************************************************
+     * 3D建物モデルのON / OFF
+     *****************************************************************/
+    function toggleModelVisibility() {
+      if (!plateauTileset) {
+        return;
+      }
+
+      plateauTileset.show = modelToggle.checked;
+
+      statusElement.innerHTML = modelToggle.checked
+        ? `
+          <strong>3D建物モデルを表示しました</strong><br>
+          地図とPLATEAU建物モデルを表示しています。
+        `
+        : `
+          <strong>3D建物モデルを非表示にしました</strong><br>
+          地図のみを表示しています。
+        `;
+    }
+
+    /*****************************************************************
+     * 操作イベント
+     *****************************************************************/
+    document
+      .getElementById("addressButton")
+      .addEventListener("click", searchAddress);
+
+    addressInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        searchAddress();
+      }
+    });
+
+    document
+      .getElementById("applyButton")
+      .addEventListener("click", () => {
+        stopPlayback();
+        setSimulationTimeFromInputs();
+      });
+
+    document
+      .getElementById("playButton")
+      .addEventListener("click", startPlayback);
+
+    document
+      .getElementById("stopButton")
+      .addEventListener("click", stopPlayback);
+
+    modelToggle.addEventListener("change", toggleModelVisibility);
+
+    /*****************************************************************
+     * 全国PLATEAU建築物モデルの読み込み
+     *****************************************************************/
+    async function loadPlateauTiles() {
+      try {
+        statusElement.textContent =
+          "全国のPLATEAU 3D建物データを準備しています…";
+
+        const tileset = await Cesium.Cesium3DTileset.fromUrl(
+          PLATEAU_ALL_BUILDINGS_URL,
+          {
+            // 小さいほど精細。ただし端末への負荷は上がります。
+            maximumScreenSpaceError: 16
+          }
+        );
+
+        tileset.shadows = Cesium.ShadowMode.ENABLED;
+
+        plateauTileset = tileset;
+        plateauTileset.show = modelToggle.checked;
+
+        viewer.scene.primitives.add(tileset);
+
+        // 初期表示：武蔵野市桜堤2丁目付近
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(
+            139.5410,
+            35.7215,
+            1000
+          ),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-50),
+            roll: 0
+          },
+          duration: 1
+        });
+
+        setSimulationTimeFromInputs();
+
+        statusElement.innerHTML = `
+          <strong>読み込み成功</strong><br>
+          任意の住所を入力して「住所を表示」を押してください。<br>
+          PLATEAUデータが配信されている地域では3D建物が表示されます。
+        `;
+      } catch (error) {
+        console.error(error);
+
+        statusElement.innerHTML = `
+          <strong style="color:#c62828;">3D建物データの読み込みエラー</strong><br>
+          ${error.message}
         `;
       }
     }
