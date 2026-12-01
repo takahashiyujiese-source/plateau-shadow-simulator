@@ -1,3 +1,31 @@
+
+以下の2機能を追加できます。
+
+地図レイヤーのON / OFF
+ON：OpenStreetMapを表示
+OFF：地図を非表示（背景色のみ）
+方位表示
+画面右上にコンパスを表示
+N が北です
+カメラを回転させると、コンパスも回転します
+修正方法
+今回も分かりやすく、index.html を全置換する方法がおすすめです。
+以下のコードは、これまでの機能をすべて含みます。
+
+任意住所の検索
+全国PLATEAU建築物データ
+日時指定と影表示
+3D建物 ON / OFF
+地図 ON / OFF
+方位コンパス
+地図へ落ちる影を無効化
+建物同士の影を表示しやすくする
+GitHub上の index.html を開く
+→ 鉛筆アイコン
+→ 中身をすべて削除
+→ 下記をすべて貼り付け
+→ Commit changes
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -32,6 +60,7 @@
       height: 100%;
     }
 
+    /* 左側の操作パネル */
     #panel {
       width: 340px;
       padding: 18px;
@@ -133,6 +162,7 @@
     }
 
     #viewer {
+      position: relative;
       flex: 1;
       height: 100%;
       min-width: 0;
@@ -147,6 +177,86 @@
       background: #fff8e1;
       border-radius: 6px;
     }
+
+    /* 方位コンパス */
+    #compass {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 78px;
+      height: 78px;
+      z-index: 20;
+      pointer-events: none;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      border-radius: 50%;
+      background: rgba(20, 30, 40, 0.70);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    #compass-arrow {
+      position: absolute;
+      top: 9px;
+      left: 50%;
+      width: 0;
+      height: 0;
+      margin-left: -11px;
+      border-right: 11px solid transparent;
+      border-bottom: 40px solid #e53935;
+      border-left: 11px solid transparent;
+      transform-origin: 11px 30px;
+    }
+
+    #compass-north {
+      position: absolute;
+      top: 2px;
+      left: 0;
+      width: 100%;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+      text-shadow: 0 1px 2px #000000;
+    }
+
+    #compass-east {
+      position: absolute;
+      top: 31px;
+      right: 5px;
+      color: #ffffff;
+      font-size: 11px;
+      text-shadow: 0 1px 2px #000000;
+    }
+
+    #compass-south {
+      position: absolute;
+      bottom: 2px;
+      left: 0;
+      width: 100%;
+      color: #ffffff;
+      font-size: 11px;
+      text-align: center;
+      text-shadow: 0 1px 2px #000000;
+    }
+
+    #compass-west {
+      position: absolute;
+      top: 31px;
+      left: 5px;
+      color: #ffffff;
+      font-size: 11px;
+      text-shadow: 0 1px 2px #000000;
+    }
+
+    #heading-label {
+      position: absolute;
+      right: 0;
+      bottom: -24px;
+      left: 0;
+      color: #ffffff;
+      font-size: 11px;
+      text-align: center;
+      text-shadow: 0 1px 2px #000000;
+    }
   </style>
 </head>
 
@@ -156,9 +266,10 @@
       <h1>☀️ PLATEAU 日影シミュレーター</h1>
 
       <p>
-        任意の住所を検索し、対応地域ではPLATEAUの3D建物モデルと日影を表示します。
+        住所を検索し、PLATEAUの3D建物モデルを使って日影を確認します。
       </p>
 
+      <!-- 住所検索 -->
       <div class="form-row">
         <label for="addressInput">住所・地名</label>
         <input
@@ -173,6 +284,14 @@
         <button id="addressButton">住所を表示</button>
       </div>
 
+      <!-- 表示レイヤーのON / OFF -->
+      <div class="form-row checkbox-row">
+        <label for="mapToggle">
+          <input id="mapToggle" type="checkbox" checked />
+          地図を表示
+        </label>
+      </div>
+
       <div class="form-row checkbox-row">
         <label for="modelToggle">
           <input id="modelToggle" type="checkbox" checked />
@@ -180,6 +299,7 @@
         </label>
       </div>
 
+      <!-- 日付・時刻 -->
       <div class="form-row">
         <label for="dateInput">日付</label>
         <input id="dateInput" type="date" value="2026-06-21" />
@@ -199,38 +319,47 @@
       <div id="status">読み込み準備中…</div>
 
       <div class="note">
-        <strong>3D建物について</strong><br />
-        PLATEAUが配信している自治体では3D建物モデルを表示します。<br />
-        未整備地域では、地図と検索地点のみが表示されます。
+        <strong>表示レイヤー</strong><br />
+        ・地図を表示：OpenStreetMapの背景地図を表示／非表示<br />
+        ・3D建物モデルを表示：PLATEAUの建物を表示／非表示
       </div>
 
       <div class="note">
-        <strong>使い方</strong><br />
-        1. 住所・地名を入力します。<br />
-        2. 「住所を表示」を押します。<br />
-        3. 日付・時刻を変更し「日時を反映」を押します。<br />
-        4. 建物を隠したい場合は、3D建物モデルのチェックを外します。
+        <strong>3D建物データについて</strong><br />
+        PLATEAUが配信している地域では建物を表示します。<br />
+        データ未整備地域では地図と検索地点だけが表示されます。
       </div>
     </aside>
 
-    <main id="viewer"></main>
+    <main id="viewer">
+      <!-- 方位コンパス -->
+      <div id="compass">
+        <div id="compass-arrow"></div>
+        <div id="compass-north">N</div>
+        <div id="compass-east">E</div>
+        <div id="compass-south">S</div>
+        <div id="compass-west">W</div>
+        <div id="heading-label">北: 0°</div>
+      </div>
+    </main>
   </div>
 
   <script>
     /*****************************************************************
-     * 全国のPLATEAU建築物モデルを対象にする3D Tiles URL
+     * 全国のPLATEAU建築物モデル
      *
      * maxlod2:
-     *   LOD2がある地域はLOD2を使用し、ない場合は利用可能な最高LODを使用
+     * - LOD2があればLOD2を使用
+     * - なければ利用可能な最高LODを使用
      *
      * latest:
-     *   各自治体で利用できる最新整備年度のデータを使用
+     * - 各自治体の最新整備年度を利用
      *****************************************************************/
     const PLATEAU_ALL_BUILDINGS_URL =
       "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-maxlod2-latest/tileset.json";
 
     /*****************************************************************
-     * OpenStreetMapを背景地図に使用
+     * OpenStreetMapを背景地図に利用
      *****************************************************************/
     const osmProvider = new Cesium.OpenStreetMapImageryProvider({
       url: "https://tile.openstreetmap.org/"
@@ -252,32 +381,42 @@
       shouldAnimate: false
     });
 
-    // 背景地図を少し控えめにして3D建物を見やすくする
+    // 背景地図を暗めにして3D建物の影を見やすくする
     const baseMapLayer = viewer.imageryLayers.get(0);
-    baseMapLayer.brightness = 0.82;
-    baseMapLayer.contrast = 1.12;
-    baseMapLayer.saturation = 0.75;
+    baseMapLayer.brightness = 0.60;
+    baseMapLayer.contrast = 0.95;
+    baseMapLayer.saturation = 0.45;
 
-    // 太陽・影・描画設定
-    viewer.scene.globe.enableLighting = true;
+    // 地図面には影を落とさず、建物同士の影を優先する
+    viewer.scene.globe.enableLighting = false;
     viewer.scene.globe.depthTestAgainstTerrain = true;
+
     viewer.scene.shadowMap.enabled = true;
     viewer.scene.shadowMap.softShadows = true;
-    viewer.terrainShadows = Cesium.ShadowMode.ENABLED;
+
+    // 地面・背景地図への影を無効化
+    viewer.terrainShadows = Cesium.ShadowMode.DISABLED;
+
     viewer.scene.backgroundColor =
       Cesium.Color.fromCssColorString("#cfe8ff");
 
     /*****************************************************************
-     * HTML要素
+     * HTML要素を取得
      *****************************************************************/
     const statusElement = document.getElementById("status");
     const addressInput = document.getElementById("addressInput");
+
+    const mapToggle = document.getElementById("mapToggle");
     const modelToggle = document.getElementById("modelToggle");
+
     const dateInput = document.getElementById("dateInput");
     const timeInput = document.getElementById("timeInput");
 
+    const compassArrow = document.getElementById("compass-arrow");
+    const headingLabel = document.getElementById("heading-label");
+
     /*****************************************************************
-     * 状態管理
+     * アプリの状態
      *****************************************************************/
     let plateauTileset = null;
     let addressMarker = null;
@@ -285,7 +424,7 @@
     let animationTimer = null;
 
     /*****************************************************************
-     * 日本時間の日時をCesiumの時刻に設定
+     * シミュレーション日時を設定
      *****************************************************************/
     function setSimulationTimeFromInputs() {
       const date = dateInput.value;
@@ -296,10 +435,11 @@
         return;
       }
 
+      // 日本時間（UTC+9）で扱う
       const jstText = `${date}T${time}:00+09:00`;
-      viewer.clock.currentTime =
-        Cesium.JulianDate.fromDate(new Date(jstText));
+      const jsDate = new Date(jstText);
 
+      viewer.clock.currentTime = Cesium.JulianDate.fromDate(jsDate);
       viewer.clock.shouldAnimate = false;
 
       statusElement.innerHTML = `
@@ -309,7 +449,7 @@
     }
 
     /*****************************************************************
-     * Cesiumの時刻を、日本時間の入力欄へ反映
+     * Cesium時刻を入力欄へ反映
      *****************************************************************/
     function updateInputsFromSimulationTime() {
       const utcDate = Cesium.JulianDate.toDate(viewer.clock.currentTime);
@@ -358,17 +498,10 @@
         clearInterval(animationTimer);
         animationTimer = null;
       }
-
-      statusElement.innerHTML = `
-        <strong>停止しました</strong><br>
-        日本時間：${dateInput.value} ${timeInput.value}
-      `;
     }
 
     /*****************************************************************
-     * 住所検索
-     *
-     * Nominatim（OpenStreetMap）で住所・地名を緯度経度に変換
+     * 住所検索：Nominatimで住所・地名を緯度経度へ変換
      *****************************************************************/
     async function searchAddress() {
       const address = addressInput.value.trim();
@@ -403,7 +536,7 @@
 
         if (results.length === 0) {
           throw new Error(
-            "住所が見つかりませんでした。市区町村名・駅名・町名など、少し短い表現で試してください。"
+            "住所が見つかりませんでした。市区町村名・駅名・町名など、短い表現で試してください。"
           );
         }
 
@@ -416,7 +549,7 @@
           viewer.entities.remove(addressMarker);
         }
 
-        // 新しい検索地点に赤いマーカーを置く
+        // 新しい検索地点に赤い目印を置く
         addressMarker = viewer.entities.add({
           position: Cesium.Cartesian3.fromDegrees(
             longitude,
@@ -444,7 +577,7 @@
           }
         });
 
-        // 検索地点へ移動
+        // 検索地点にカメラを移動
         viewer.camera.flyTo({
           destination: Cesium.Cartesian3.fromDegrees(
             longitude,
@@ -462,7 +595,7 @@
         statusElement.innerHTML = `
           <strong>住所を表示しました</strong><br>
           ${result.display_name}<br>
-          PLATEAUデータがある地域では、周辺の3D建物が順次表示されます。
+          PLATEAUデータがある地域では3D建物が順次表示されます。
         `;
       } catch (error) {
         console.error(error);
@@ -472,6 +605,23 @@
           ${error.message}
         `;
       }
+    }
+
+    /*****************************************************************
+     * 地図レイヤーのON / OFF
+     *****************************************************************/
+    function toggleMapVisibility() {
+      baseMapLayer.show = mapToggle.checked;
+
+      statusElement.innerHTML = mapToggle.checked
+        ? `
+          <strong>地図を表示しました</strong><br>
+          OpenStreetMapの背景地図を表示しています。
+        `
+        : `
+          <strong>地図を非表示にしました</strong><br>
+          背景地図を非表示にしています。
+        `;
     }
 
     /*****************************************************************
@@ -487,13 +637,34 @@
       statusElement.innerHTML = modelToggle.checked
         ? `
           <strong>3D建物モデルを表示しました</strong><br>
-          地図とPLATEAU建物モデルを表示しています。
+          PLATEAUの3D建物モデルを表示しています。
         `
         : `
           <strong>3D建物モデルを非表示にしました</strong><br>
           地図のみを表示しています。
         `;
     }
+
+    /*****************************************************************
+     * 方位コンパス更新
+     *
+     * カメラのheading（向いている方向）を読み取り、
+     * 赤い矢印が北を示すように回転させます。
+     *****************************************************************/
+    function updateCompass() {
+      let headingDegrees = Cesium.Math.toDegrees(viewer.camera.heading);
+
+      // 0〜360度に調整
+      headingDegrees = (headingDegrees + 360) % 360;
+
+      // カメラが東を向くとき、北矢印は左へ回るようにする
+      compassArrow.style.transform = `rotate(${-headingDegrees}deg)`;
+
+      headingLabel.textContent = `北: ${Math.round(headingDegrees)}°`;
+    }
+
+    // カメラ操作が終わったときにコンパスを更新
+    viewer.camera.changed.addEventListener(updateCompass);
 
     /*****************************************************************
      * 操作イベント
@@ -523,6 +694,7 @@
       .getElementById("stopButton")
       .addEventListener("click", stopPlayback);
 
+    mapToggle.addEventListener("change", toggleMapVisibility);
     modelToggle.addEventListener("change", toggleModelVisibility);
 
     /*****************************************************************
@@ -536,19 +708,24 @@
         const tileset = await Cesium.Cesium3DTileset.fromUrl(
           PLATEAU_ALL_BUILDINGS_URL,
           {
-            // 小さいほど精細。ただし端末への負荷は上がります。
+            // 小さいほど精細だが、動作は重くなります
             maximumScreenSpaceError: 16
           }
         );
 
+        // 建物同士の影を有効化
         tileset.shadows = Cesium.ShadowMode.ENABLED;
+
+        // 描画を安定させるための設定
+        tileset.backFaceCulling = false;
+        tileset.skipLevelOfDetail = false;
 
         plateauTileset = tileset;
         plateauTileset.show = modelToggle.checked;
 
         viewer.scene.primitives.add(tileset);
 
-        // 初期表示：武蔵野市桜堤2丁目付近
+        // 初期表示地点：武蔵野市桜堤2丁目付近
         viewer.camera.flyTo({
           destination: Cesium.Cartesian3.fromDegrees(
             139.5410,
@@ -564,11 +741,12 @@
         });
 
         setSimulationTimeFromInputs();
+        updateCompass();
 
         statusElement.innerHTML = `
           <strong>読み込み成功</strong><br>
           任意の住所を入力して「住所を表示」を押してください。<br>
-          PLATEAUデータが配信されている地域では3D建物が表示されます。
+          PLATEAU配信地域では3D建物が表示されます。
         `;
       } catch (error) {
         console.error(error);
