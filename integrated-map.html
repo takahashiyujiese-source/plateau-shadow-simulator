@@ -556,7 +556,7 @@
       }
 
       const id = panels.length === 0 ? 1 : Math.max(...panels.map((panel) => panel.id)) + 1;
-      const height = Math.max(0, cartographic.height || 0) + 0.2;
+      const height = Math.max(0, cartographic.height || 0) + 1.5;
 
       const panel = {
         id,
@@ -581,6 +581,15 @@
       addPanelButton.textContent = "＋ パネル追加";
 
       selectPanel(panel.id);
+
+      viewer.flyTo(panel.entity, {
+  duration: 1.2,
+  offset: new Cesium.HeadingPitchRange(
+    Cesium.Math.toRadians(panel.heading),
+    Cesium.Math.toRadians(-55),
+    18
+  )
+});
       setStatus("パネル #" + panel.id + " を追加しました。左側で条件を編集できます。");
     }
 
