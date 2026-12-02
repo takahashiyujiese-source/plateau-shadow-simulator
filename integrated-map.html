@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PLATEAU 太陽光パネル配置・日陰率連携</title>
+
+  <link
+    href="https://cesium.com/downloads/cesiumjs/releases/1.118/Build/Cesium/Widgets/widgets.css"
+    rel="stylesheet"
+  >
+
+  <style>
+    :root {
+      --bg: #eef3f6;
+      --panel: rgba(255, 255, 255, .96);
+      --line: #d2dde4;
+      --ink: #1d2d3a;
+      --sub: #617281;
+      --main: #0b6985;
+      --main-dark: #07536a;
+      --danger: #b3261e;
+      --shadow: 0 10px 28px rgba(21, 53, 72, .16);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    }
+
+    #sidebar {
+      position: absolute;
+      z-index: 10;
+      top: 12px;
+      left: 12px;
+      width: min(360px, calc(100vw - 24px));
+      max-height: calc(100vh - 24px);
+      overflow: auto;
+      padding: 16px;
+      color: var(--ink);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      color: #07536a;
+      font-size: 20px;
+      line-height: 1.35;
+    }
+
+    .lead {
+      margin: 0 0 14px;
+      color: var(--sub);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .status {
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 8px;
+      color: #0b5469;
+      background: #e9f8fc;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .summary-box {
+      padding: 10px;
+      border: 1px solid #cfe0e7;
+      border-radius: 9px;
+      background: #f5fafc;
+    }
+
+    .summary-box .label {
+      color: var(--sub);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .summary-box .value {
+      margin-top: 4px;
+      color: #07536a;
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    h2 {
+      margin: 17px 0 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 15px;
+      color: #214153;
+    }
+
+    label {
+      display: block;
+      margin: 10px 0 5px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 37px;
+      padding: 7px 9px;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid #b9c8d1;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 14px;
+    }
+
+    input:focus, select:focus {
+      outline: 3px solid rgba(11, 105, 133, .16);
+      border-color: var(--main);
+    }
+
+    .help {
+      margin: 4px 0 0;
+      color: var(--sub);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      min-height: 40px;
+      padding: 9px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--main);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    button:hover { background: var(--main-dark); }
+
+    button.secondary { background: #687986; }
+    button.secondary:hover { background: #50616d; }
+
+    button.danger { background: var(--danger); }
+    button.danger:hover { background: #8f1c16; }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    #addPanelButton.adding {
+      color: #513900;
+      background: #ffce62;
+    }
+
+    .note {
+      margin-top: 12px;
+      padding: 10px;
+      border-left: 4px solid #e6a11c;
+      border-radius: 7px;
+      color: #6e4d08;
+      background: #fff7e5;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    #loading {
+      position: absolute;
+      z-index: 20;
+      right: 14px;
+      bottom: 14px;
+      max-width: min(430px, calc(100vw - 28px));
+      padding: 11px 13px;
+      border-radius: 8px;
+      color: #fff;
+      background: rgba(16, 42, 57, .88);
+      font-size: 13px;
+      line-height: 1.45;
+      box-shadow: var(--shadow);
+    }
+
+    @media (max-width: 600px) {
+      #sidebar {
+        top: 8px;
+        left: 8px;
+        width: calc(100vw - 16px);
+        max-height: 58vh;
+      }
+
+      #loading {
+        bottom: 8px;
+        right: 8px;
+        left: 8px;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <aside id="sidebar">
+    <h1>PLATEAU 太陽光パネル配置</h1>
+    <p class="lead">
+      ［パネル追加］を押した後、地図上の屋根など配置したい位置をクリックしてください。
+    </p>
+
+    <div id="status" class="status">地図を準備しています…</div>
+
+    <div class="summary">
+      <div class="summary-box">
+        <div class="label">配置パネル数</div>
+        <div class="value"><span id="panelCount">0</span> 枚</div>
+      </div>
+      <div class="summary-box">
+        <div class="label">合計設備容量</div>
+        <div class="value"><span id="totalKw">0.00</span> kW</div>
+      </div>
+    </div>
+
+    <div class="button-row">
+      <button id="addPanelButton" type="button">＋ パネル追加</button>
+      <button id="deletePanelButton" class="danger" type="button" disabled>選択を削除</button>
+    </div>
+
+    <h2>選択中のパネル</h2>
+
+    <label for="selectedPanel">パネル</label>
+    <select id="selectedPanel" disabled>
+      <option value="">パネル未選択</option>
+    </select>
+
+    <div class="row">
+      <div>
+        <label for="panelW">定格出力（W）</label>
+        <input id="panelW" type="number" min="1" max="2000" step="1" value="460" disabled>
+      </div>
+      <div>
+        <label for="orientation">設置向き</label>
+        <select id="orientation" disabled>
+          <option value="portrait">縦置き</option>
+          <option value="landscape">横置き</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="panelWidth">幅（m）</label>
+        <input id="panelWidth" type="number" min="0.1" max="10" step="0.01" value="1.13" disabled>
+      </div>
+      <div>
+        <label for="panelHeight">高さ（m）</label>
+        <input id="panelHeight" type="number" min="0.1" max="10" step="0.01" value="1.72" disabled>
+      </div>
+    </div>
+    <p class="help">製品としての幅・高さです。横置きにすると地図上の縦横表示だけを入れ替えます。</p>
+
+    <div class="row">
+      <div>
+        <label for="heading">方位角（°）</label>
+        <input id="heading" type="number" min="0" max="360" step="1" value="180" disabled>
+      </div>
+      <div>
+        <label for="tilt">傾斜角（°）</label>
+        <input id="tilt" type="number" min="0" max="90" step="1" value="20" disabled>
+      </div>
+    </div>
+    <p class="help">方位角：北0°／東90°／南180°／西270°。傾斜角：水平0°／垂直90°。</p>
+
+    <label for="modelHeightOffset">建物の高さ補正（m）</label>
+    <input id="modelHeightOffset" type="number" min="-200" max="200" step="0.1" value="0">
+    <p class="help">建物が地図から浮く／沈む場合に調整します。＋で上、－で下へ移動します。</p>
+
+    <div class="button-row">
+      <button id="applyHeightButton" class="secondary" type="button">高さ補正を反映</button>
+      <button id="goEstimateButton" type="button">概算ページへ反映</button>
+    </div>
+
+    <div class="note">
+      <strong>日陰率について：</strong>
+      このページでは建物遮蔽の詳細計算は未実装です。概算ページへは暫定的に 0% を渡します。
+      次段階で、PLATEAU建物と日時別の太陽方向を使う遮蔽計算を追加できます。
+    </div>
+  </aside>
+
+  <div id="loading">CesiumとPLATEAU 3D建物を読み込んでいます…</div>
+
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.118/Build/Cesium/Cesium.js"></script>
+  <script>
+    "use strict";
+
+    const PLATEAU_ALL_BUILDINGS_URL =
+      "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-maxlod2-latest/tileset.json";
+
+    const SOLAR_PAGE_URL = "./solar-shadow-simulator.html";
+
+    const statusElement = document.getElementById("status");
+    const loadingElement = document.getElementById("loading");
+    const panelCountElement = document.getElementById("panelCount");
+    const totalKwElement = document.getElementById("totalKw");
+
+    const addPanelButton = document.getElementById("addPanelButton");
+    const deletePanelButton = document.getElementById("deletePanelButton");
+    const selectedPanelSelect = document.getElementById("selectedPanel");
+
+    const panelWInput = document.getElementById("panelW");
+    const orientationInput = document.getElementById("orientation");
+    const panelWidthInput = document.getElementById("panelWidth");
+    const panelHeightInput = document.getElementById("panelHeight");
+    const headingInput = document.getElementById("heading");
+    const tiltInput = document.getElementById("tilt");
+
+    const modelHeightOffsetInput = document.getElementById("modelHeightOffset");
+    const applyHeightButton = document.getElementById("applyHeightButton");
+    const goEstimateButton = document.getElementById("goEstimateButton");
+
+    const panels = [];
+    let selectedPanelId = null;
+    let addMode = false;
+    let plateauTileset = null;
+    let plateauBaseTranslation = null;
+
+    const viewer = new Cesium.Viewer("cesiumContainer", {
+      animation: false,
+      timeline: false,
+      geocoder: true,
+      homeButton: true,
+      sceneModePicker: true,
+      baseLayerPicker: true,
+      navigationHelpButton: false,
+      fullscreenButton: false,
+      selectionIndicator: false,
+      infoBox: false,
+      terrain: Cesium.Terrain.fromWorldTerrain()
+    });
+
+    viewer.scene.globe.depthTestAgainstTerrain = true;
+    viewer.scene.globe.enableLighting = false;
+
+    viewer.camera.setView({
+      destination: Cesium.Cartesian3.fromDegrees(139.7671, 35.6812, 1800)
+    });
+
+    function setStatus(message) {
+      statusElement.textContent = message;
+    }
+
+    function clampNumber(value, min, max, fallback) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    function getSelectedPanel() {
+      return panels.find((panel) => panel.id === selectedPanelId) || null;
+    }
+
+    function setInputsEnabled(enabled) {
+      [
+        panelWInput,
+        orientationInput,
+        panelWidthInput,
+        panelHeightInput,
+        headingInput,
+        tiltInput,
+        selectedPanelSelect
+      ].forEach((element) => {
+        element.disabled = !enabled;
+      });
+
+      deletePanelButton.disabled = !enabled;
+    }
+
+    function panelDisplayDimensions(panel) {
+      if (panel.orientation === "landscape") {
+        return { width: panel.height, height: panel.width };
+      }
+      return { width: panel.width, height: panel.height };
+    }
+
+    function createPanelEntity(panel) {
+      const dimensions = panelDisplayDimensions(panel);
+
+      panel.entity = viewer.entities.add({
+        id: "solar-panel-" + panel.id,
+        name: "太陽光パネル #" + panel.id,
+        position: Cesium.Cartesian3.fromRadians(
+          panel.longitude,
+          panel.latitude,
+          panel.heightAboveGround
+        ),
+        box: {
+          dimensions: new Cesium.CallbackProperty(() => {
+            const d = panelDisplayDimensions(panel);
+            return new Cesium.Cartesian3(d.width, d.height, 0.05);
+          }, false),
+          material: new Cesium.Color(0.05, 0.33, 0.66, 0.86),
+          outline: true,
+          outlineColor: Cesium.Color.WHITE,
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 30000)
+        },
+        label: {
+          text: new Cesium.CallbackProperty(() => {
+            return "#" + panel.id + "  " + Math.round(panel.watts) + "W";
+          }, false),
+          font: "14px sans-serif",
+          fillColor: Cesium.Color.WHITE,
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 3,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          pixelOffset: new Cesium.Cartesian2(0, -22),
+          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 30000)
+        }
+      });
+
+      updatePanelEntity(panel);
+      return panel.entity;
+    }
+
+    function updatePanelEntity(panel) {
+      if (!panel || !panel.entity) return;
+
+      const headingRadians = Cesium.Math.toRadians(panel.heading);
+      const tiltRadians = Cesium.Math.toRadians(panel.tilt);
+      const rollRadians = 0;
+
+      panel.entity.position = Cesium.Cartesian3.fromRadians(
+        panel.longitude,
+        panel.latitude,
+        panel.heightAboveGround
+      );
+
+      panel.entity.orientation = Cesium.Transforms.headingPitchRollQuaternion(
+        panel.entity.position.getValue ? panel.entity.position.getValue(Cesium.JulianDate.now()) : panel.entity.position,
+        new Cesium.HeadingPitchRoll(headingRadians, -tiltRadians, rollRadians)
+      );
+
+      const isSelected = panel.id === selectedPanelId;
+      panel.entity.box.material = isSelected
+        ? new Cesium.Color(1.0, 0.62, 0.04, 0.92)
+        : new Cesium.Color(0.05, 0.33, 0.66, 0.86);
+
+      panel.entity.box.outlineColor = isSelected
+        ? Cesium.Color.YELLOW
+        : Cesium.Color.WHITE;
+    }
+
+    function updateAllPanelEntities() {
+      panels.forEach(updatePanelEntity);
+    }
+
+    function refreshSummary() {
+      panelCountElement.textContent = panels.length.toLocaleString("ja-JP");
+
+      const totalWatts = panels.reduce((sum, panel) => sum + panel.watts, 0);
+      totalKwElement.textContent = (totalWatts / 1000).toLocaleString("ja-JP", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      selectedPanelSelect.innerHTML = "";
+      if (panels.length === 0) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "パネル未選択";
+        selectedPanelSelect.appendChild(option);
+        return;
+      }
+
+      panels.forEach((panel) => {
+        const option = document.createElement("option");
+        option.value = String(panel.id);
+        option.textContent = "パネル #" + panel.id + "（" + Math.round(panel.watts) + "W）";
+        option.selected = panel.id === selectedPanelId;
+        selectedPanelSelect.appendChild(option);
+      });
+    }
+
+    function refreshEditor() {
+      const panel = getSelectedPanel();
+      const hasPanel = Boolean(panel);
+
+      setInputsEnabled(hasPanel);
+
+      if (!panel) {
+        panelWInput.value = "460";
+        orientationInput.value = "portrait";
+        panelWidthInput.value = "1.13";
+        panelHeightInput.value = "1.72";
+        headingInput.value = "180";
+        tiltInput.value = "20";
+        return;
+      }
+
+      panelWInput.value = panel.watts;
+      orientationInput.value = panel.orientation;
+      panelWidthInput.value = panel.width;
+      panelHeightInput.value = panel.height;
+      headingInput.value = panel.heading;
+      tiltInput.value = panel.tilt;
+    }
+
+    function selectPanel(panelId) {
+      selectedPanelId = panelId;
+      refreshSummary();
+      refreshEditor();
+      updateAllPanelEntities();
+
+      const panel = getSelectedPanel();
+      if (panel) {
+        setStatus("パネル #" + panel.id + " を選択中です。条件を編集できます。");
+      } else {
+        setStatus("パネルを追加するか、地図上のパネルをクリックして選択してください。");
+      }
+    }
+
+    function addPanelAt(cartesian) {
+      const cartographic = Cesium.Cartographic.fromCartesian(cartesian);
+      if (!cartographic) {
+        setStatus("配置位置を取得できませんでした。別の場所をクリックしてください。");
+        return;
+      }
+
+      const id = panels.length === 0 ? 1 : Math.max(...panels.map((panel) => panel.id)) + 1;
+      const height = Math.max(0, cartographic.height || 0) + 0.2;
+
+      const panel = {
+        id,
+        longitude: cartographic.longitude,
+        latitude: cartographic.latitude,
+        heightAboveGround: height,
+        watts: 460,
+        width: 1.13,
+        height: 1.72,
+        orientation: "portrait",
+        heading: 180,
+        tilt: 20,
+        shadeRate: 0,
+        entity: null
+      };
+
+      createPanelEntity(panel);
+      panels.push(panel);
+
+      addMode = false;
+      addPanelButton.classList.remove("adding");
+      addPanelButton.textContent = "＋ パネル追加";
+
+      selectPanel(panel.id);
+      setStatus("パネル #" + panel.id + " を追加しました。左側で条件を編集できます。");
+    }
+
+    function updateSelectedPanelFromInputs() {
+      const panel = getSelectedPanel();
+      if (!panel) return;
+
+      panel.watts = clampNumber(panelWInput.value, 1, 2000, 460);
+      panel.orientation = orientationInput.value === "landscape" ? "landscape" : "portrait";
+      panel.width = clampNumber(panelWidthInput.value, 0.1, 10, 1.13);
+      panel.height = clampNumber(panelHeightInput.value, 0.1, 10, 1.72);
+      panel.heading = clampNumber(headingInput.value, 0, 360, 180);
+      panel.tilt = clampNumber(tiltInput.value, 0, 90, 20);
+
+      panelWInput.value = panel.watts;
+      panelWidthInput.value = panel.width;
+      panelHeightInput.value = panel.height;
+      headingInput.value = panel.heading;
+      tiltInput.value = panel.tilt;
+
+      updatePanelEntity(panel);
+      refreshSummary();
+    }
+
+    function deleteSelectedPanel() {
+      const panel = getSelectedPanel();
+      if (!panel) return;
+
+      viewer.entities.remove(panel.entity);
+
+      const index = panels.findIndex((item) => item.id === panel.id);
+      panels.splice(index, 1);
+
+      selectedPanelId = panels.length ? panels[Math.max(0, index - 1)].id : null;
+      refreshSummary();
+      refreshEditor();
+      updateAllPanelEntities();
+
+      setStatus("パネルを削除しました。");
+    }
+
+    function applyModelHeightOffset() {
+      if (!plateauTileset || !plateauBaseTranslation) {
+        setStatus("建物モデルを読み込み中です。少し待ってから実行してください。");
+        return;
+      }
+
+      const offsetMeters = clampNumber(modelHeightOffsetInput.value, -200, 200, 0);
+
+      plateauTileset.modelMatrix = Cesium.Matrix4.clone(
+        plateauBaseTranslation,
+        plateauTileset.modelMatrix
+      );
+
+      const translation = Cesium.Matrix4.fromTranslation(
+        new Cesium.Cartesian3(0, 0, offsetMeters)
+      );
+
+      Cesium.Matrix4.multiply(
+        plateauBaseTranslation,
+        translation,
+        plateauTileset.modelMatrix
+      );
+
+      setStatus("建物の高さ補正を " + offsetMeters.toFixed(1) + "m に設定しました。");
+    }
+
+    function createEstimatePayload() {
+      const totalWatts = panels.reduce((sum, panel) => sum + panel.watts, 0);
+
+      const weightedShade = totalWatts > 0
+        ? panels.reduce((sum, panel) => sum + panel.shadeRate * panel.watts, 0) / totalWatts
+        : 0;
+
+      const weightedHeading = totalWatts > 0
+        ? panels.reduce((sum, panel) => sum + panel.heading * panel.watts, 0) / totalWatts
+        : 180;
+
+      const weightedTilt = totalWatts > 0
+        ? panels.reduce((sum, panel) => sum + panel.tilt * panel.watts, 0) / totalWatts
+        : 20;
+
+      return {
+        version: 1,
+        createdAt: new Date().toISOString(),
+        panelCount: panels.length,
+        totalWatts,
+        totalKw: totalWatts / 1000,
+        averageWatts: panels.length ? totalWatts / panels.length : 460,
+        shadeRate: weightedShade,
+        heading: weightedHeading,
+        tilt: weightedTilt,
+        panels: panels.map((panel) => ({
+          id: panel.id,
+          watts: panel.watts,
+          width: panel.width,
+          height: panel.height,
+          orientation: panel.orientation,
+          heading: panel.heading,
+          tilt: panel.tilt,
+          shadeRate: panel.shadeRate
+        }))
+      };
+    }
+
+    function goToEstimatePage() {
+      if (panels.length === 0) {
+        setStatus("概算ページへ反映するには、地図上に少なくとも1枚のパネルを追加してください。");
+        return;
+      }
+
+      const payload = createEstimatePayload();
+      localStorage.setItem("plateauSolarPanelData", JSON.stringify(payload));
+
+      const params = new URLSearchParams({
+        panelCount: String(payload.panelCount),
+        panelW: String(Math.round(payload.averageWatts)),
+        totalWatts: String(Math.round(payload.totalWatts)),
+        shadeRate: String(payload.shadeRate.toFixed(2)),
+        heading: String(payload.heading.toFixed(1)),
+        tilt: String(payload.tilt.toFixed(1))
+      });
+
+      window.location.href = SOLAR_PAGE_URL + "?" + params.toString();
+    }
+
+    addPanelButton.addEventListener("click", () => {
+      addMode = !addMode;
+
+      if (addMode) {
+        addPanelButton.classList.add("adding");
+        addPanelButton.textContent = "地図をクリックして配置";
+        setStatus("パネルを置きたい地図上の位置をクリックしてください。Escキーでも中止できます。");
+      } else {
+        addPanelButton.classList.remove("adding");
+        addPanelButton.textContent = "＋ パネル追加";
+        setStatus("パネル追加を中止しました。");
+      }
+    });
+
+    deletePanelButton.addEventListener("click", deleteSelectedPanel);
+
+    selectedPanelSelect.addEventListener("change", () => {
+      const id = Number(selectedPanelSelect.value);
+      selectPanel(Number.isFinite(id) ? id : null);
+    });
+
+    [
+      panelWInput,
+      orientationInput,
+      panelWidthInput,
+      panelHeightInput,
+      headingInput,
+      tiltInput
+    ].forEach((input) => {
+      input.addEventListener("input", updateSelectedPanelFromInputs);
+      input.addEventListener("change", updateSelectedPanelFromInputs);
+    });
+
+    applyHeightButton.addEventListener("click", applyModelHeightOffset);
+    goEstimateButton.addEventListener("click", goToEstimatePage);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && addMode) {
+        addMode = false;
+        addPanelButton.classList.remove("adding");
+        addPanelButton.textContent = "＋ パネル追加";
+        setStatus("パネル追加を中止しました。");
+      }
+    });
+
+    const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+
+    handler.setInputAction((movement) => {
+      const pickedObject = viewer.scene.pick(movement.position);
+
+      if (pickedObject && pickedObject.id && typeof pickedObject.id.id === "string") {
+        const idText = pickedObject.id.id;
+        if (idText.startsWith("solar-panel-")) {
+          const id = Number(idText.replace("solar-panel-", ""));
+          if (Number.isFinite(id)) {
+            selectPanel(id);
+            return;
+          }
+        }
+      }
+
+      if (!addMode) return;
+
+      let cartesian = viewer.scene.pickPosition(movement.position);
+      if (!Cesium.defined(cartesian)) {
+        cartesian = viewer.camera.pickEllipsoid(
+          movement.position,
+          viewer.scene.globe.ellipsoid
+        );
+      }
+
+      if (Cesium.defined(cartesian)) {
+        addPanelAt(cartesian);
+      } else {
+        setStatus("配置位置を取得できませんでした。建物または地表が見える位置をクリックしてください。");
+      }
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    async function loadPlateauBuildings() {
+      try {
+        setStatus("PLATEAU 3D建物を読み込んでいます…");
+        plateauTileset = await Cesium.Cesium3DTileset.fromUrl(
+          PLATEAU_ALL_BUILDINGS_URL,
+          {
+            maximumScreenSpaceError: 16
+          }
+        );
+
+        viewer.scene.primitives.add(plateauTileset);
+        await plateauTileset.readyPromise;
+
+        plateauBaseTranslation = Cesium.Matrix4.clone(plateauTileset.modelMatrix);
+
+        loadingElement.textContent = "PLATEAU 3D建物を表示しました。";
+        setStatus("準備完了です。［＋ パネル追加］を押して地図上をクリックしてください。");
+
+        setTimeout(() => {
+          loadingElement.style.display = "none";
+        }, 2500);
+      } catch (error) {
+        console.error(error);
+        loadingElement.textContent = "PLATEAU 3D建物を読み込めませんでした。地図とパネル配置は利用できます。";
+        setStatus("建物の読み込みに失敗しました。インターネット接続・URL・ブラウザのコンソールを確認してください。");
+      }
+    }
+
+    refreshSummary();
+    refreshEditor();
+    loadPlateauBuildings();
+  </script>
+</body>
+</html>
