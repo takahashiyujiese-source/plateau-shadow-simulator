@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>太陽光・日陰率 概算シミュレーター</title>
+  <style>
+    :root {
+      --bg: #eef4f8;
+      --card: #ffffff;
+      --ink: #162635;
+      --muted: #617384;
+      --line: #d7e1e8;
+      --main: #156c8d;
+      --main-dark: #0e5069;
+      --good: #0d7a43;
+      --warn: #a85c00;
+      --shadow: 0 12px 30px rgba(24, 62, 84, .12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: linear-gradient(145deg, #f7fbfd 0%, var(--bg) 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    }
+
+    header {
+      color: #fff;
+      padding: 28px 20px;
+      background: linear-gradient(135deg, #0b4e69, #188c91);
+    }
+
+    header .inner,
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 4vw, 32px);
+    }
+
+    header p {
+      margin: 8px 0 0;
+      opacity: .9;
+      line-height: 1.65;
+    }
+
+    main {
+      padding: 24px 16px 42px;
+    }
+
+    .notice {
+      margin-bottom: 18px;
+      padding: 14px 16px;
+      border-left: 5px solid #e7a329;
+      border-radius: 8px;
+      color: #714800;
+      background: #fff7e3;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      padding: 22px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card h2 {
+      margin: 0 0 18px;
+      font-size: 19px;
+      color: var(--main-dark);
+    }
+
+    .field {
+      margin: 0 0 16px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 43px;
+      padding: 9px 11px;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid #bfcdd6;
+      border-radius: 8px;
+      font: inherit;
+    }
+
+    input:focus, select:focus {
+      outline: 3px solid rgba(21, 108, 141, .18);
+      border-color: var(--main);
+    }
+
+    .unit-note,
+    .hint {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .capacity {
+      margin-top: 5px;
+      padding: 13px 14px;
+      border: 1px solid #b9d9e3;
+      border-radius: 9px;
+      color: #074d61;
+      background: #ecf9fc;
+      font-weight: 700;
+    }
+
+    .results {
+      grid-column: 1 / -1;
+    }
+
+    .result-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 13px;
+    }
+
+    .result {
+      min-height: 132px;
+      padding: 17px;
+      border-radius: 11px;
+      background: #f7fafc;
+      border: 1px solid var(--line);
+    }
+
+    .result.good {
+      color: #075f34;
+      border-color: #a9d8bb;
+      background: #ecfaf1;
+    }
+
+    .result .name {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .result .value {
+      margin-top: 10px;
+      font-size: clamp(23px, 4vw, 31px);
+      font-weight: 800;
+      letter-spacing: -.03em;
+    }
+
+    .result .sub {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .formula {
+      margin-top: 19px;
+      padding: 14px 16px;
+      border-radius: 9px;
+      color: #405363;
+      background: #f3f7fa;
+      font-size: 13px;
+      line-height: 1.75;
+    }
+
+    .formula code {
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #153c50;
+      background: #e4edf2;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    button, .link-button {
+      min-height: 43px;
+      padding: 10px 15px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--main);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    button:hover, .link-button:hover {
+      background: var(--main-dark);
+    }
+
+    .link-button {
+      background: #667987;
+    }
+
+    footer {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 16px 30px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 720px) {
+      .grid,
+      .result-list {
+        grid-template-columns: 1fr;
+      }
+
+      .results {
+        grid-column: auto;
+      }
+
+      header {
+        padding: 22px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="inner">
+      <h1>太陽光・日陰率 概算シミュレーター</h1>
+      <p>複数パネルの設備容量と日陰率を加味して、年間発電量の目安を計算します。</p>
+    </div>
+  </header>
+
+  <main>
+    <div class="notice">
+      <strong>概算値です。</strong>
+      このページは、地域別の代表的な年間発電量係数と入力した日陰率を用いる簡易計算です。
+      現時点では、PLATEAU建物による各パネルの詳細な遮蔽計算とは未連携です。
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. パネル・設備の条件</h2>
+
+        <div class="field">
+          <label for="panelW">パネル1枚あたりの定格出力</label>
+          <input id="panelW" type="number" min="1" step="1" value="460">
+          <div class="unit-note">単位：W（初期値は460W）</div>
+        </div>
+
+        <div class="field">
+          <label for="panelCount">パネル枚数</label>
+          <input id="panelCount" type="number" min="1" step="1" value="10">
+          <div class="unit-note">地図上に配置するパネル枚数と合わせます。</div>
+        </div>
+
+        <div class="field">
+          <label for="systemLoss">システム損失</label>
+          <input id="systemLoss" type="number" min="0" max="50" step="0.1" value="15">
+          <div class="unit-note">パワーコンディショナ、配線、温度などによる損失の概算値（％）です。</div>
+        </div>
+
+        <div class="capacity">
+          合計設備容量：<span id="capacity">4.60</span> kW
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. 設置地域・日陰条件</h2>
+
+        <div class="field">
+          <label for="region">設置地域</label>
+          <select id="region">
+            <option value="1100">北海道</option>
+            <option value="1160">東北</option>
+            <option value="1200" selected>関東・甲信</option>
+            <option value="1180">北陸</option>
+            <option value="1220">東海</option>
+            <option value="1210">近畿</option>
+            <option value="1190">中国</option>
+            <option value="1160">四国</option>
+            <option value="1180">九州</option>
+            <option value="1250">沖縄</option>
+          </select>
+          <div class="hint">年間発電量係数の目安（kWh／kW・年）を地域別に設定しています。</div>
+        </div>
+
+        <div class="field">
+          <label for="shadeRate">全体日陰率</label>
+          <input id="shadeRate" type="number" min="0" max="100" step="0.1" value="0">
+          <div class="unit-note">単位：％。後の段階で地図側の複数パネル計算結果を自動入力します。</div>
+        </div>
+
+        <div class="field">
+          <label for="orientationFactor">方位・傾斜による補正</label>
+          <input id="orientationFactor" type="number" min="0" max="150" step="0.1" value="100">
+          <div class="unit-note">真南・最適傾斜を100％とした補正値です。例：95％ → 95 と入力します。</div>
+        </div>
+      </section>
+
+      <section class="card results">
+        <h2>3. 概算結果</h2>
+
+        <div class="result-list">
+          <div class="result">
+            <div class="name">日陰なし年間発電量</div>
+            <div class="value"><span id="annualNoShade">0</span> kWh</div>
+            <div class="sub">地域係数・方位傾斜補正・システム損失を反映</div>
+          </div>
+
+          <div class="result">
+            <div class="name">日陰による年間減少量</div>
+            <div class="value"><span id="shadeLoss">0</span> kWh</div>
+            <div class="sub">入力した全体日陰率による概算</div>
+          </div>
+
+          <div class="result good">
+            <div class="name">日陰考慮後 年間発電量</div>
+            <div class="value"><span id="annualAfterShade">0</span> kWh</div>
+            <div class="sub">PLATEAU地図との自動連携後に精度を高めます</div>
+          </div>
+        </div>
+
+        <div class="formula">
+          <strong>計算式</strong><br>
+          <code>設備容量（kW）＝ パネル出力（W）× パネル枚数 ÷ 1,000</code><br>
+          <code>日陰なし発電量 ＝ 設備容量 × 地域係数 × 方位・傾斜補正 ×（1 − システム損失）</code><br>
+          <code>日陰考慮後発電量 ＝ 日陰なし発電量 ×（1 − 日陰率）</code>
+        </div>
+
+        <div class="button-row">
+          <button id="calculateButton" type="button">再計算する</button>
+          <a class="link-button" href="./" target="_blank" rel="noopener">PLATEAU地図を開く</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    本結果は設計・投資判断・売電収支・施工可否を保証するものではありません。
+    実際の導入時は、現地調査、屋根形状、周辺遮蔽物、気象データ、法令、メーカー仕様等を含めて専門家に確認してください。
+  </footer>
+
+  <script>
+    const elements = {
+      panelW: document.getElementById("panelW"),
+      panelCount: document.getElementById("panelCount"),
+      systemLoss: document.getElementById("systemLoss"),
+      region: document.getElementById("region"),
+      shadeRate: document.getElementById("shadeRate"),
+      orientationFactor: document.getElementById("orientationFactor"),
+      capacity: document.getElementById("capacity"),
+      annualNoShade: document.getElementById("annualNoShade"),
+      shadeLoss: document.getElementById("shadeLoss"),
+      annualAfterShade: document.getElementById("annualAfterShade"),
+      calculateButton: document.getElementById("calculateButton")
+    };
+
+    function numberValue(element, min, max, fallback) {
+      const value = Number(element.value);
+      if (!Number.isFinite(value)) return fallback;
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function formatKwh(value) {
+      return Math.round(value).toLocaleString("ja-JP");
+    }
+
+    function calculate() {
+      const panelW = numberValue(elements.panelW, 1, 2000, 460);
+      const panelCount = numberValue(elements.panelCount, 1, 100000, 1);
+      const systemLossPercent = numberValue(elements.systemLoss, 0, 50, 15);
+      const regionFactor = numberValue(elements.region, 500, 2000, 1200);
+      const shadeRatePercent = numberValue(elements.shadeRate, 0, 100, 0);
+      const orientationFactorPercent = numberValue(elements.orientationFactor, 0, 150, 100);
+
+      const capacityKw = (panelW * panelCount) / 1000;
+      const lossFactor = 1 - (systemLossPercent / 100);
+      const orientationFactor = orientationFactorPercent / 100;
+      const shadeFactor = 1 - (shadeRatePercent / 100);
+
+      const annualNoShade = capacityKw * regionFactor * orientationFactor * lossFactor;
+      const annualAfterShade = annualNoShade * shadeFactor;
+      const shadeLoss = annualNoShade - annualAfterShade;
+
+      elements.capacity.textContent = capacityKw.toLocaleString("ja-JP", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      elements.annualNoShade.textContent = formatKwh(annualNoShade);
+      elements.shadeLoss.textContent = formatKwh(shadeLoss);
+      elements.annualAfterShade.textContent = formatKwh(annualAfterShade);
+    }
+
+    [
+      elements.panelW,
+      elements.panelCount,
+      elements.systemLoss,
+      elements.region,
+      elements.shadeRate,
+      elements.orientationFactor
+    ].forEach((element) => {
+      element.addEventListener("input", calculate);
+      element.addEventListener("change", calculate);
+    });
+
+    elements.calculateButton.addEventListener("click", calculate);
+    calculate();
+  </script>
+</body>
+</html>
