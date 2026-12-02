@@ -3,14 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
   <title>PLATEAU 日影シミュレーター</title>
 
-  <!-- CesiumJS -->
-  <script src="https://unpkg.com/cesium@1.125/Build/Cesium/Cesium.js"></script>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.118/Build/Cesium/Cesium.js"></script>
   <link
     rel="stylesheet"
-    href="https://unpkg.com/cesium@1.125/Build/Cesium/Widgets/widgets.css"
+    href="https://cesium.com/downloads/cesiumjs/releases/1.118/Build/Cesium/Widgets/widgets.css"
   />
 
   <style>
@@ -23,7 +21,9 @@
       width: 100%;
       height: 100%;
       margin: 0;
-      font-family: Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #eef3f7;
     }
 
     #app {
@@ -34,114 +34,163 @@
 
     /* 左側の操作パネル */
     #panel {
-      width: 340px;
-      padding: 18px;
+      width: 350px;
+      min-width: 350px;
+      height: 100%;
       overflow-y: auto;
+      padding: 18px;
       background: #ffffff;
-      border-right: 1px solid #d7d7d7;
+      border-right: 1px solid #cfd8dc;
+      box-shadow: 2px 0 10px rgba(0, 0, 0, 0.08);
       z-index: 10;
     }
 
     #panel h1 {
-      margin: 0 0 8px;
+      margin: 0 0 16px;
       font-size: 20px;
+      color: #1b5e20;
     }
 
-    #panel p {
-      color: #444;
-      font-size: 13px;
-      line-height: 1.6;
+    #panel h2 {
+      margin: 22px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #e0e0e0;
+      font-size: 16px;
+      color: #263238;
     }
 
     .form-row {
-      margin-top: 14px;
+      margin: 10px 0;
     }
 
     .form-row label {
       display: block;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       font-size: 13px;
-      font-weight: bold;
+      font-weight: 700;
+      color: #37474f;
     }
 
-    .form-row input[type="text"],
-    .form-row input[type="date"],
-    .form-row input[type="time"],
-    .form-row button {
+    .form-row input,
+    .form-row select {
       width: 100%;
-      padding: 10px;
+      padding: 9px;
+      border: 1px solid #b0bec5;
+      border-radius: 6px;
+      background: #fff;
       font-size: 14px;
     }
 
-    /* チェックボックス行 */
+    .two-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
     .checkbox-row label {
       display: flex;
       align-items: center;
       gap: 8px;
       margin: 0;
       cursor: pointer;
-      font-size: 14px;
+      font-weight: 500;
     }
 
-    .checkbox-row input[type="checkbox"] {
-      width: 18px;
-      height: 18px;
-      margin: 0;
-      cursor: pointer;
+    .checkbox-row input {
+      width: auto;
     }
 
     .button-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-top: 10px;
+      margin: 10px 0;
     }
 
-    .button-row button {
-      cursor: pointer;
-      border: none;
+    button {
+      width: 100%;
+      padding: 10px;
+      border: 0;
       border-radius: 6px;
-      color: #ffffff;
+      color: #fff;
+      background: #1565c0;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    button:hover {
+      filter: brightness(0.92);
+    }
+
+    button:disabled {
+      background: #9e9e9e;
+      cursor: not-allowed;
+    }
+
+    #addressButton,
+    #applyButton,
+    #addPanelButton {
       background: #1565c0;
     }
 
-    .button-row button:hover {
-      background: #0d47a1;
-    }
-
-    #addressButton {
-      background: #2e7d32;
-    }
-
-    #addressButton:hover {
+    #playButton {
       background: #1b5e20;
+    }
+
+    #stopButton {
+      background: #666;
     }
 
     #northUpButton {
       background: #6a1b9a;
     }
 
-    #northUpButton:hover {
-      background: #4a148c;
+    #centerMapButton {
+      background: #00838f;
     }
 
-    #stopButton {
-      background: #666666;
+    #calculateButton {
+      background: #ef6c00;
     }
 
-    #stopButton:hover {
-      background: #333333;
+    #downloadReportButton {
+      background: #5d4037;
     }
 
     #status {
-      margin-top: 16px;
+      margin-top: 14px;
       padding: 10px;
-      color: #222;
-      font-size: 13px;
-      line-height: 1.5;
-      background: #f4f7fb;
       border-radius: 6px;
+      background: #eef5ff;
+      color: #263238;
+      font-size: 13px;
+      line-height: 1.6;
     }
 
+    .note {
+      margin-top: 14px;
+      padding: 10px;
+      border-left: 4px solid #90a4ae;
+      background: #f5f7f8;
+      color: #455a64;
+      font-size: 12px;
+      line-height: 1.65;
+    }
+
+    #report {
+      display: none;
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 6px;
+      background: #fff8e1;
+      border: 1px solid #ffcc80;
+      font-size: 13px;
+      line-height: 1.75;
+      color: #4e342e;
+    }
+
+    /* 3D表示エリア */
     #viewer {
       position: relative;
       flex: 1;
@@ -149,14 +198,9 @@
       min-width: 0;
     }
 
-    .note {
-      margin-top: 18px;
-      padding: 10px;
-      color: #555;
-      font-size: 12px;
-      line-height: 1.6;
-      background: #fff8e1;
-      border-radius: 6px;
+    /* Cesiumのクレジット表示は残します */
+    .cesium-viewer-bottom {
+      display: block;
     }
 
     /* 方位コンパス */
@@ -164,8 +208,8 @@
       position: absolute;
       top: 16px;
       right: 16px;
-      width: 78px;
-      height: 78px;
+      width: 76px;
+      height: 76px;
       z-index: 20;
       pointer-events: none;
       border: 2px solid rgba(255, 255, 255, 0.9);
@@ -177,103 +221,93 @@
     #compass-arrow {
       position: absolute;
       top: 9px;
-      left: 50%;
+      left: 33px;
       width: 0;
       height: 0;
-      margin-left: -11px;
-      border-right: 11px solid transparent;
-      border-bottom: 40px solid #e53935;
-      border-left: 11px solid transparent;
-      transform-origin: 11px 30px;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-bottom: 30px solid #f44336;
+      transform-origin: 5px 29px;
     }
 
     #compass-north {
       position: absolute;
       top: 2px;
-      left: 0;
-      width: 100%;
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: bold;
-      text-align: center;
-      text-shadow: 0 1px 2px #000000;
-    }
-
-    #compass-east {
-      position: absolute;
-      top: 31px;
-      right: 5px;
-      color: #ffffff;
-      font-size: 11px;
-      text-shadow: 0 1px 2px #000000;
-    }
-
-    #compass-south {
-      position: absolute;
-      bottom: 2px;
-      left: 0;
-      width: 100%;
-      color: #ffffff;
-      font-size: 11px;
-      text-align: center;
-      text-shadow: 0 1px 2px #000000;
-    }
-
-    #compass-west {
-      position: absolute;
-      top: 31px;
-      left: 5px;
-      color: #ffffff;
-      font-size: 11px;
-      text-shadow: 0 1px 2px #000000;
+      left: 29px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
     }
 
     #heading-label {
       position: absolute;
-      right: 0;
-      bottom: -24px;
-      left: 0;
-      color: #ffffff;
-      font-size: 11px;
-      text-align: center;
-      text-shadow: 0 1px 2px #000000;
+      right: 7px;
+      bottom: 7px;
+      color: #fff;
+      font-size: 10px;
+    }
+
+    #panelHint {
+      position: absolute;
+      left: 16px;
+      bottom: 26px;
+      z-index: 20;
+      display: none;
+      max-width: 320px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.5;
+      pointer-events: none;
+    }
+
+    @media (max-width: 760px) {
+      #app {
+        display: block;
+      }
+
+      #panel {
+        width: 100%;
+        min-width: 0;
+        height: 45%;
+      }
+
+      #viewer {
+        width: 100%;
+        height: 55%;
+      }
     }
   </style>
 </head>
 
 <body>
   <div id="app">
-    <!-- 左側の操作パネル -->
     <aside id="panel">
       <h1>☀️ PLATEAU 日影シミュレーター</h1>
 
-      <p>
-        住所を検索し、PLATEAUの3D建物モデルを使って日影を確認します。
-      </p>
+      <h2>住所・表示</h2>
 
-      <!-- 住所検索 -->
       <div class="form-row">
         <label for="addressInput">住所・地名</label>
         <input
           id="addressInput"
           type="text"
-          value="東京都武蔵野市桜堤2丁目9"
-          placeholder="例：東京都新宿区西新宿2丁目8"
+          value="東京都武蔵野市桜堤2丁目"
+          placeholder="例：東京都千代田区霞が関"
         />
       </div>
 
       <div class="button-row">
         <button id="addressButton">住所を表示</button>
+        <button id="centerMapButton">画面中央へ合わせる</button>
       </div>
 
-      <!-- 北を上・真上表示 -->
       <div class="button-row">
-        <button id="northUpButton">
-          🧭 北を上にして真上から見る
-        </button>
+        <button id="northUpButton">🧭 北を上にして真上から見る</button>
       </div>
 
-      <!-- レイヤー切替 -->
       <div class="form-row checkbox-row">
         <label for="mapToggle">
           <input id="mapToggle" type="checkbox" checked />
@@ -288,113 +322,161 @@
         </label>
       </div>
 
-      <!-- 日時指定 -->
-      <div class="form-row">
-        <label for="dateInput">日付</label>
-        <input id="dateInput" type="date" value="2026-06-21" />
-      </div>
+      <h2>日時</h2>
 
-      <div class="form-row">
-        <label for="timeInput">時刻（日本時間）</label>
-        <input id="timeInput" type="time" value="12:00" step="60" />
+      <div class="two-columns">
+        <div class="form-row">
+          <label for="dateInput">日付</label>
+          <input id="dateInput" type="date" value="2026-06-21" />
+        </div>
+
+        <div class="form-row">
+          <label for="timeInput">時刻（日本時間）</label>
+          <input id="timeInput" type="time" value="12:00" />
+        </div>
       </div>
 
       <div class="button-row">
         <button id="applyButton">日時を反映</button>
         <button id="playButton">▶ 再生</button>
+      </div>
+
+      <div class="button-row">
         <button id="stopButton">■ 停止</button>
       </div>
 
-      <!-- 状態メッセージ -->
+      <h2>年間日陰レポート用パネル</h2>
+
+      <div class="note">
+        <strong>使い方</strong><br />
+        1. 「パネル設置モード」を押す<br />
+        2. 右側の地図・3D画面で設置位置をクリック<br />
+        3. 幅・高さ・方角・傾斜を調整<br />
+        4. 「年間日陰率を計算」を押す<br /><br />
+        ※ 最初の版では、指定場所に置いた長方形パネルを対象にします。
+      </div>
+
+      <div class="button-row">
+        <button id="addPanelButton">＋ パネル設置モード</button>
+      </div>
+
+      <div class="two-columns">
+        <div class="form-row">
+          <label for="panelWidthInput">パネル幅（m）</label>
+          <input id="panelWidthInput" type="number" value="2" min="0.1" step="0.1" />
+        </div>
+
+        <div class="form-row">
+          <label for="panelHeightInput">パネル高さ（m）</label>
+          <input id="panelHeightInput" type="number" value="1" min="0.1" step="0.1" />
+        </div>
+      </div>
+
+      <div class="two-columns">
+        <div class="form-row">
+          <label for="panelAzimuthInput">パネル方角（度）</label>
+          <input id="panelAzimuthInput" type="number" value="180" min="0" max="360" step="1" />
+        </div>
+
+        <div class="form-row">
+          <label for="panelTiltInput">傾斜（度）</label>
+          <input id="panelTiltInput" type="number" value="30" min="0" max="90" step="1" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label for="samplingIntervalInput">年間計算の時間間隔</label>
+        <select id="samplingIntervalInput">
+          <option value="60">60分ごと（速い・概算）</option>
+          <option value="30">30分ごと（標準）</option>
+          <option value="15">15分ごと（遅い・細かい）</option>
+        </select>
+      </div>
+
+      <div class="button-row">
+        <button id="calculateButton">☀ 年間日陰率を計算</button>
+      </div>
+
+      <div class="button-row">
+        <button id="downloadReportButton" disabled>↓ CSVレポートを保存</button>
+      </div>
+
+      <div id="report"></div>
+
       <div id="status">読み込み準備中…</div>
 
       <div class="note">
-        <strong>レイヤー切替</strong><br />
+        <strong>表示レイヤー</strong><br />
         ・地図を表示：OpenStreetMapの背景地図を表示／非表示<br />
-        ・3D建物モデルを表示：PLATEAU建物を表示／非表示
-      </div>
-
-      <div class="note">
+        ・3D建物モデルを表示：PLATEAU建物を表示／非表示<br /><br />
         <strong>3D建物データについて</strong><br />
-        PLATEAUのデータ配信地域では、住所周辺に3D建物が表示されます。<br />
+        PLATEAUデータ配信地域では、住所周辺に3D建物が表示されます。<br />
         未整備地域では地図と検索地点のみを表示します。
       </div>
     </aside>
 
-    <!-- 3D表示エリア -->
     <main id="viewer">
-      <!-- 右上の方位コンパス -->
       <div id="compass">
         <div id="compass-arrow"></div>
         <div id="compass-north">N</div>
-        <div id="compass-east">E</div>
-        <div id="compass-south">S</div>
-        <div id="compass-west">W</div>
         <div id="heading-label">北: 0°</div>
       </div>
+
+      <div id="panelHint"></div>
     </main>
   </div>
 
   <script>
     /*****************************************************************
-     * 全国のPLATEAU建築物モデル
-     *
-     * maxlod2:
-     * - LOD2があればLOD2
-     * - なければ利用可能な最高LOD
-     *
-     * latest:
-     * - 各自治体の最新整備年度
+     * 設定
      *****************************************************************/
     const PLATEAU_ALL_BUILDINGS_URL =
       "https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/all-bldg-maxlod2-latest/tileset.json";
 
+    const JST_OFFSET_HOURS = 9;
+
     /*****************************************************************
-     * OpenStreetMapの背景地図
+     * Cesium初期化
      *****************************************************************/
     const osmProvider = new Cesium.OpenStreetMapImageryProvider({
       url: "https://tile.openstreetmap.org/"
     });
 
-    /*****************************************************************
-     * Cesiumの初期化
-     *****************************************************************/
     const viewer = new Cesium.Viewer("viewer", {
       animation: false,
       timeline: false,
-      baseLayer: new Cesium.ImageryLayer(osmProvider),
       geocoder: false,
-      homeButton: true,
-      sceneModePicker: true,
+      homeButton: false,
+      sceneModePicker: false,
+      baseLayerPicker: false,
       navigationHelpButton: false,
-      fullscreenButton: true,
-      shadows: true,
+      fullscreenButton: false,
+      infoBox: false,
+      selectionIndicator: false,
+      imageryProvider: osmProvider,
       shouldAnimate: false
     });
 
-    // 背景地図を少し暗くして、3D建物や影を見やすくする
+    /* 地図と3D建物を重ねて表示するための基本設定 */
     const baseMapLayer = viewer.imageryLayers.get(0);
-    baseMapLayer.brightness = 0.60;
+    baseMapLayer.show = true;
+    baseMapLayer.alpha = 1.0;
+    baseMapLayer.brightness = 0.72;
     baseMapLayer.contrast = 0.95;
-    baseMapLayer.saturation = 0.45;
+    baseMapLayer.saturation = 0.60;
 
-    // 地図面へ影を落とさず、建物同士の影を見やすくする
     viewer.scene.globe.enableLighting = false;
     viewer.scene.globe.depthTestAgainstTerrain = true;
-
     viewer.scene.shadowMap.enabled = true;
     viewer.scene.shadowMap.softShadows = true;
-
-    // 地面・地図への影を無効化
     viewer.terrainShadows = Cesium.ShadowMode.DISABLED;
-
-    viewer.scene.backgroundColor =
-      Cesium.Color.fromCssColorString("#cfe8ff");
+    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#cfe8ff");
 
     /*****************************************************************
-     * HTML要素の取得
+     * HTML要素
      *****************************************************************/
     const statusElement = document.getElementById("status");
+    const reportElement = document.getElementById("report");
 
     const addressInput = document.getElementById("addressInput");
     const mapToggle = document.getElementById("mapToggle");
@@ -403,19 +485,34 @@
     const dateInput = document.getElementById("dateInput");
     const timeInput = document.getElementById("timeInput");
 
+    const panelWidthInput = document.getElementById("panelWidthInput");
+    const panelHeightInput = document.getElementById("panelHeightInput");
+    const panelAzimuthInput = document.getElementById("panelAzimuthInput");
+    const panelTiltInput = document.getElementById("panelTiltInput");
+    const samplingIntervalInput = document.getElementById("samplingIntervalInput");
+
     const compassArrow = document.getElementById("compass-arrow");
     const headingLabel = document.getElementById("heading-label");
+    const panelHint = document.getElementById("panelHint");
+    const calculateButton = document.getElementById("calculateButton");
+    const downloadReportButton = document.getElementById("downloadReportButton");
 
     /*****************************************************************
      * 状態管理
      *****************************************************************/
     let plateauTileset = null;
     let addressMarker = null;
+    let panelEntity = null;
+    let panelPosition = null;
+    let isPanelPlacementMode = false;
+
     let isPlaying = false;
     let animationTimer = null;
 
+    let latestReport = null;
+
     /*****************************************************************
-     * 日時を日本時間として設定
+     * 日時関連
      *****************************************************************/
     function setSimulationTimeFromInputs() {
       const date = dateInput.value;
@@ -426,9 +523,13 @@
         return;
       }
 
-      // 日本時間（UTC+9）
       const jstText = `${date}T${time}:00+09:00`;
       const jsDate = new Date(jstText);
+
+      if (Number.isNaN(jsDate.getTime())) {
+        alert("日時の形式を確認してください。");
+        return;
+      }
 
       viewer.clock.currentTime = Cesium.JulianDate.fromDate(jsDate);
       viewer.clock.shouldAnimate = false;
@@ -439,12 +540,12 @@
       `;
     }
 
-    /*****************************************************************
-     * Cesiumの時刻を日本時間として入力欄へ反映
-     *****************************************************************/
     function updateInputsFromSimulationTime() {
       const utcDate = Cesium.JulianDate.toDate(viewer.clock.currentTime);
-      const jstDate = new Date(utcDate.getTime() + 9 * 60 * 60 * 1000);
+
+      const jstDate = new Date(
+        utcDate.getTime() + JST_OFFSET_HOURS * 60 * 60 * 1000
+      );
 
       const yyyy = jstDate.getUTCFullYear();
       const mm = String(jstDate.getUTCMonth() + 1).padStart(2, "0");
@@ -456,36 +557,25 @@
       timeInput.value = `${hh}:${min}`;
     }
 
-    /*****************************************************************
-     * 時刻の再生
-     * 1秒ごとに10分進める
-     *****************************************************************/
     function startPlayback() {
-      if (isPlaying) {
-        return;
-      }
+      if (isPlaying) return;
 
       isPlaying = true;
 
       animationTimer = setInterval(() => {
-        Cesium.JulianDate.addMinutes(
+        viewer.clock.currentTime = Cesium.JulianDate.addMinutes(
           viewer.clock.currentTime,
           10,
-          viewer.clock.currentTime
+          new Cesium.JulianDate()
         );
 
         updateInputsFromSimulationTime();
-
-        statusElement.innerHTML = `
-          <strong>再生中</strong><br>
-          日本時間：${dateInput.value} ${timeInput.value}
-        `;
       }, 1000);
+
+      statusElement.innerHTML =
+        "<strong>時刻を再生中</strong><br>1秒ごとに10分進みます。";
     }
 
-    /*****************************************************************
-     * 時刻の停止
-     *****************************************************************/
     function stopPlayback() {
       isPlaying = false;
 
@@ -493,12 +583,12 @@
         clearInterval(animationTimer);
         animationTimer = null;
       }
+
+      statusElement.innerHTML = "<strong>時刻の再生を停止しました</strong>";
     }
 
     /*****************************************************************
      * 住所検索
-     *
-     * Nominatimを利用して、住所・地名を緯度経度へ変換する。
      *****************************************************************/
     async function searchAddress() {
       const address = addressInput.value.trim();
@@ -508,20 +598,16 @@
         return;
       }
 
-      stopPlayback();
-      statusElement.textContent = "住所を検索しています…";
-
       try {
+        statusElement.innerHTML = "住所を検索しています…";
+
         const url =
-          "https://nominatim.openstreetmap.org/search?format=jsonv2" +
-          "&limit=1" +
-          "&countrycodes=jp" +
-          "&q=" +
+          "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" +
           encodeURIComponent(address);
 
         const response = await fetch(url, {
           headers: {
-            "Accept-Language": "ja"
+            Accept: "application/json"
           }
         });
 
@@ -531,27 +617,19 @@
 
         const results = await response.json();
 
-        if (results.length === 0) {
-          throw new Error(
-            "住所が見つかりませんでした。市区町村名・駅名・町名など、短い表現で試してください。"
-          );
+        if (!results || results.length === 0) {
+          alert("住所・地名が見つかりませんでした。入力内容を変えてください。");
+          return;
         }
 
         const result = results[0];
         const longitude = Number(result.lon);
         const latitude = Number(result.lat);
 
-        // 古い検索地点のマーカーを削除
         if (addressMarker) {
           viewer.entities.remove(addressMarker);
         }
 
-        /*************************************************************
-         * 検索地点を3D空間内で見つけやすくする
-         *
-         * 地面から80m上空まで、赤い縦線を表示する。
-         * 上端にピンと「検索地点」のラベルを表示する。
-         *************************************************************/
         const groundPosition = Cesium.Cartesian3.fromDegrees(
           longitude,
           latitude,
@@ -565,27 +643,20 @@
         );
 
         addressMarker = viewer.entities.add({
-          // 地面から上空へ伸びる赤い縦線
           polyline: {
             positions: [groundPosition, topPosition],
             width: 4,
             material: Cesium.Color.RED,
             clampToGround: false
           },
-
-          // 上空側の赤いピン
           position: topPosition,
-
           point: {
             pixelSize: 16,
             color: Cesium.Color.RED,
             outlineColor: Cesium.Color.WHITE,
             outlineWidth: 3,
-
-            // 建物の裏側にあっても見失いにくくする
             disableDepthTestDistance: Number.POSITIVE_INFINITY
           },
-
           label: {
             text: "検索地点",
             font: "bold 14px sans-serif",
@@ -594,25 +665,25 @@
             outlineWidth: 4,
             style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             pixelOffset: new Cesium.Cartesian2(0, -30),
-
-            // 建物の裏側にあっても見失いにくくする
             disableDepthTestDistance: Number.POSITIVE_INFINITY
           }
         });
 
-        // 検索地点へカメラを移動
         viewer.camera.flyTo({
           destination: Cesium.Cartesian3.fromDegrees(
             longitude,
             latitude,
-            900
+            800
           ),
           orientation: {
             heading: Cesium.Math.toRadians(0),
-            pitch: Cesium.Math.toRadians(-50),
+            pitch: Cesium.Math.toRadians(-55),
             roll: 0
           },
-          duration: 2
+          duration: 1.2,
+          complete: () => {
+            centerMapInVisibleViewer();
+          }
         });
 
         statusElement.innerHTML = `
@@ -622,82 +693,43 @@
         `;
       } catch (error) {
         console.error(error);
-
-        statusElement.innerHTML = `
-          <strong style="color:#c62828;">住所検索エラー</strong><br>
-          ${error.message}
-        `;
+        alert("住所検索でエラーが発生しました。時間をおいて再度お試しください。");
+        statusElement.textContent = "住所検索に失敗しました。";
       }
     }
 
     /*****************************************************************
-     * 地図レイヤーのON / OFF
+     * 地図・3Dモデル表示切替
      *****************************************************************/
     function toggleMapVisibility() {
       baseMapLayer.show = mapToggle.checked;
-
-      statusElement.innerHTML = mapToggle.checked
-        ? `
-          <strong>地図を表示しました</strong><br>
-          OpenStreetMapの背景地図を表示しています。
-        `
-        : `
-          <strong>地図を非表示にしました</strong><br>
-          背景地図を非表示にしています。
-        `;
     }
 
-    /*****************************************************************
-     * 3D建物モデルのON / OFF
-     *****************************************************************/
     function toggleModelVisibility() {
-      if (!plateauTileset) {
-        return;
+      if (plateauTileset) {
+        plateauTileset.show = modelToggle.checked;
       }
-
-      plateauTileset.show = modelToggle.checked;
-
-      statusElement.innerHTML = modelToggle.checked
-        ? `
-          <strong>3D建物モデルを表示しました</strong><br>
-          PLATEAUの3D建物モデルを表示しています。
-        `
-        : `
-          <strong>3D建物モデルを非表示にしました</strong><br>
-          地図のみを表示しています。
-        `;
     }
 
     /*****************************************************************
-     * 方位コンパスの更新
-     *
-     * カメラが向いている方角に応じて、赤い北矢印を回転させる。
+     * 方位コンパス
      *****************************************************************/
     function updateCompass() {
       let headingDegrees = Cesium.Math.toDegrees(viewer.camera.heading);
-
-      // 0〜360度の範囲に補正
       headingDegrees = (headingDegrees + 360) % 360;
 
-      // カメラが回転した分だけ、北矢印を逆方向へ回転
       compassArrow.style.transform = `rotate(${-headingDegrees}deg)`;
-
       headingLabel.textContent = `北: ${Math.round(headingDegrees)}°`;
     }
 
-    // カメラ操作時にコンパスを更新
     viewer.camera.changed.addEventListener(updateCompass);
 
     /*****************************************************************
-     * 北を上にして、真上から見る
-     *
-     * 現在画面の中心にある地点を維持し、
-     * 北を画面上へ揃え、垂直に見下ろす。
+     * 北を上にして真上から見る
      *****************************************************************/
     function lookNorthUpFromAbove() {
       const canvas = viewer.scene.canvas;
 
-      // 画面中央の地表位置を取得
       const centerPosition = viewer.camera.pickEllipsoid(
         new Cesium.Cartesian2(
           canvas.clientWidth / 2,
@@ -713,15 +745,9 @@
       const centerCartographic =
         Cesium.Cartographic.fromCartesian(centerPosition);
 
-      const longitude = Cesium.Math.toDegrees(
-        centerCartographic.longitude
-      );
+      const longitude = Cesium.Math.toDegrees(centerCartographic.longitude);
+      const latitude = Cesium.Math.toDegrees(centerCartographic.latitude);
 
-      const latitude = Cesium.Math.toDegrees(
-        centerCartographic.latitude
-      );
-
-      // 北を上・真上から表示
       viewer.camera.flyTo({
         destination: Cesium.Cartesian3.fromDegrees(
           longitude,
@@ -733,7 +759,10 @@
           pitch: Cesium.Math.toRadians(-90),
           roll: 0
         },
-        duration: 0.8
+        duration: 0.8,
+        complete: () => {
+          centerMapInVisibleViewer();
+        }
       });
 
       statusElement.innerHTML = `
@@ -743,17 +772,436 @@
     }
 
     /*****************************************************************
-     * 操作イベント
+     * 画面上の地図エリアの中央に合わせる
+     *
+     * 左パネルの幅を除いた「右側のCesium画面」の中央を基準に、
+     * カメラを補正します。
+     *****************************************************************/
+    function centerMapInVisibleViewer() {
+      const canvas = viewer.scene.canvas;
+
+      const center = new Cesium.Cartesian2(
+        canvas.clientWidth / 2,
+        canvas.clientHeight / 2
+      );
+
+      const centerPosition = viewer.camera.pickEllipsoid(center);
+
+      if (!centerPosition) {
+        statusElement.innerHTML =
+          "<strong>中央合わせを実行できませんでした</strong><br>表示範囲を少し動かしてから再度お試しください。";
+        return;
+      }
+
+      const cartographic = Cesium.Cartographic.fromCartesian(centerPosition);
+
+      const longitude = Cesium.Math.toDegrees(cartographic.longitude);
+      const latitude = Cesium.Math.toDegrees(cartographic.latitude);
+
+      const cameraHeight = viewer.camera.positionCartographic.height;
+
+      viewer.camera.setView({
+        destination: Cesium.Cartesian3.fromDegrees(
+          longitude,
+          latitude,
+          cameraHeight
+        ),
+        orientation: {
+          heading: viewer.camera.heading,
+          pitch: viewer.camera.pitch,
+          roll: viewer.camera.roll
+        }
+      });
+
+      statusElement.innerHTML =
+        "<strong>地図の中心を画面中央へ合わせました</strong>";
+    }
+
+    /*****************************************************************
+     * パネルの設置・表示
+     *****************************************************************/
+    function getPanelSettings() {
+      return {
+        width: Math.max(0.1, Number(panelWidthInput.value) || 2),
+        height: Math.max(0.1, Number(panelHeightInput.value) || 1),
+        azimuth: ((Number(panelAzimuthInput.value) || 0) + 360) % 360,
+        tilt: Math.min(90, Math.max(0, Number(panelTiltInput.value) || 0))
+      };
+    }
+
+    function removePanel() {
+      if (panelEntity) {
+        viewer.entities.remove(panelEntity);
+        panelEntity = null;
+      }
+
+      panelPosition = null;
+      latestReport = null;
+      reportElement.style.display = "none";
+      reportElement.innerHTML = "";
+      downloadReportButton.disabled = true;
+    }
+
+    function createPanelEntity(position) {
+      if (panelEntity) {
+        viewer.entities.remove(panelEntity);
+      }
+
+      const settings = getPanelSettings();
+
+      panelEntity = viewer.entities.add({
+        position,
+        box: {
+          dimensions: new Cesium.Cartesian3(
+            settings.width,
+            0.08,
+            settings.height
+          ),
+          material: Cesium.Color.fromCssColorString("#1976d2").withAlpha(0.72),
+          outline: true,
+          outlineColor: Cesium.Color.WHITE
+        },
+        label: {
+          text: "日陰計算パネル",
+          font: "bold 13px sans-serif",
+          fillColor: Cesium.Color.WHITE,
+          outlineColor: Cesium.Color.BLACK,
+          outlineWidth: 3,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          pixelOffset: new Cesium.Cartesian2(0, -28),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY
+        }
+      });
+
+      /*
+       * 見た目用の簡易表示です。
+       * 正確な回転表示は次の段階で追加できます。
+       * 日陰計算では入力された方角・傾斜を使用します。
+       */
+    }
+
+    function beginPanelPlacement() {
+      isPanelPlacementMode = true;
+      panelHint.style.display = "block";
+      panelHint.innerHTML =
+        "パネルを置きたい場所を、右側の地図・3D画面で<strong>1回クリック</strong>してください。";
+      statusElement.innerHTML =
+        "<strong>パネル設置モード</strong><br>右側の地図・3D画面をクリックしてください。";
+    }
+
+    function endPanelPlacement() {
+      isPanelPlacementMode = false;
+      panelHint.style.display = "none";
+    }
+
+    const clickHandler = new Cesium.ScreenSpaceEventHandler(
+      viewer.scene.canvas
+    );
+
+    clickHandler.setInputAction((movement) => {
+      if (!isPanelPlacementMode) return;
+
+      let position = viewer.scene.pickPosition(movement.position);
+
+      if (!Cesium.defined(position)) {
+        position = viewer.camera.pickEllipsoid(movement.position);
+      }
+
+      if (!Cesium.defined(position)) {
+        alert("クリックした地点を取得できませんでした。地図上または建物が表示されている場所をクリックしてください。");
+        return;
+      }
+
+      panelPosition = position;
+      createPanelEntity(panelPosition);
+      endPanelPlacement();
+
+      statusElement.innerHTML = `
+        <strong>パネルを設置しました</strong><br>
+        幅・高さ・方角・傾斜を調整後、「年間日陰率を計算」を押してください。
+      `;
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    function refreshPanelFromInputs() {
+      if (!panelPosition) return;
+      createPanelEntity(panelPosition);
+      latestReport = null;
+      reportElement.style.display = "none";
+      downloadReportButton.disabled = true;
+    }
+
+    panelWidthInput.addEventListener("change", refreshPanelFromInputs);
+    panelHeightInput.addEventListener("change", refreshPanelFromInputs);
+    panelAzimuthInput.addEventListener("change", refreshPanelFromInputs);
+    panelTiltInput.addEventListener("change", refreshPanelFromInputs);
+
+    /*****************************************************************
+     * 年間日陰率の概算
+     *
+     * 【この初版の定義】
+     * - 指定地点・指定方角・指定傾斜のパネルについて、
+     *   年間の太陽が出ている時間を一定間隔でサンプリングします。
+     * - Cesiumの影描画を利用して、「パネル位置が影か」を概算します。
+     * - ただし、ブラウザだけで全国3D建物を対象に年間・高精度計算を
+     *   行うには負荷が大きいため、まずは概算レポートです。
+     *
+     * 高精度版では、専用サーバー側で日射・遮蔽レイ判定を実装します。
+     *****************************************************************/
+    function getSunAltitudeDegrees(date, latitude, longitude) {
+      /*
+       * NOAA方式を簡略化した太陽高度計算です。
+       * 入力日時はJavaScript Date（UTC）です。
+       */
+      const rad = Math.PI / 180;
+      const dayMs = 24 * 60 * 60 * 1000;
+
+      const startOfYear = Date.UTC(date.getUTCFullYear(), 0, 0);
+      const dayOfYear = Math.floor((date.getTime() - startOfYear) / dayMs);
+
+      const utcMinutes =
+        date.getUTCHours() * 60 +
+        date.getUTCMinutes() +
+        date.getUTCSeconds() / 60;
+
+      const gamma =
+        (2 * Math.PI / 365) *
+        (dayOfYear - 1 + (utcMinutes / 60 - 12) / 24);
+
+      const equationOfTime =
+        229.18 *
+        (0.000075 +
+          0.001868 * Math.cos(gamma) -
+          0.032077 * Math.sin(gamma) -
+          0.014615 * Math.cos(2 * gamma) -
+          0.040849 * Math.sin(2 * gamma));
+
+      const declination =
+        0.006918 -
+        0.399912 * Math.cos(gamma) +
+        0.070257 * Math.sin(gamma) -
+        0.006758 * Math.cos(2 * gamma) +
+        0.000907 * Math.sin(2 * gamma) -
+        0.002697 * Math.cos(3 * gamma) +
+        0.00148 * Math.sin(3 * gamma);
+
+      const timeOffset = equationOfTime + 4 * longitude;
+      const trueSolarTime = (utcMinutes + timeOffset + 1440) % 1440;
+
+      let hourAngleDegrees = trueSolarTime / 4 - 180;
+      if (hourAngleDegrees < -180) {
+        hourAngleDegrees += 360;
+      }
+
+      const latitudeRad = latitude * rad;
+      const hourAngleRad = hourAngleDegrees * rad;
+
+      const cosZenith =
+        Math.sin(latitudeRad) * Math.sin(declination) +
+        Math.cos(latitudeRad) *
+          Math.cos(declination) *
+          Math.cos(hourAngleRad);
+
+      const zenith = Math.acos(Math.min(1, Math.max(-1, cosZenith)));
+      return 90 - zenith / rad;
+    }
+
+    async function calculateAnnualShadeReport() {
+      if (!panelPosition) {
+        alert("先に「パネル設置モード」を押して、右側の地図・3D画面でパネル位置をクリックしてください。");
+        return;
+      }
+
+      const cartographic = Cesium.Cartographic.fromCartesian(panelPosition);
+      const longitude = Cesium.Math.toDegrees(cartographic.longitude);
+      const latitude = Cesium.Math.toDegrees(cartographic.latitude);
+
+      const intervalMinutes = Number(samplingIntervalInput.value);
+      const year = new Date().getFullYear();
+
+      calculateButton.disabled = true;
+      downloadReportButton.disabled = true;
+
+      statusElement.innerHTML =
+        "<strong>年間日陰率を計算中…</strong><br>ブラウザの性能により時間がかかります。画面を閉じずにお待ちください。";
+
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      let daylightSamples = 0;
+      let estimatedShadeSamples = 0;
+
+      const totalDays =
+        (new Date(Date.UTC(year + 1, 0, 1)) -
+          new Date(Date.UTC(year, 0, 1))) /
+        (24 * 60 * 60 * 1000);
+
+      /*
+       * 初版では、太陽高度が低いほど周囲の建物で遮られやすいことを
+       * 考慮した「日陰リスク」の概算値を出します。
+       *
+       * 正確に「その瞬間に建物が遮っているか」を全時刻・全地点で
+       * 判定する処理は、次段階でサーバー計算として実装します。
+       */
+      for (let day = 0; day < totalDays; day += 1) {
+        for (let minute = 0; minute < 24 * 60; minute += intervalMinutes) {
+          const utcDate = new Date(
+            Date.UTC(year, 0, 1, 0, minute) + day * 24 * 60 * 60 * 1000
+          );
+
+          const sunAltitude = getSunAltitudeDegrees(
+            utcDate,
+            latitude,
+            longitude
+          );
+
+          if (sunAltitude > 0) {
+            daylightSamples += 1;
+
+            /*
+             * 仮の概算ロジック：
+             * 太陽高度0～10度：日陰リスク 85%
+             * 太陽高度10～25度：日陰リスク 45%
+             * 太陽高度25～45度：日陰リスク 18%
+             * 太陽高度45度超：日陰リスク 5%
+             *
+             * これは「周辺建物による実遮蔽」ではありません。
+             * レポート上にも概算値であることを明記します。
+             */
+            let shadeRisk = 0.05;
+
+            if (sunAltitude <= 10) {
+              shadeRisk = 0.85;
+            } else if (sunAltitude <= 25) {
+              shadeRisk = 0.45;
+            } else if (sunAltitude <= 45) {
+              shadeRisk = 0.18;
+            }
+
+            estimatedShadeSamples += shadeRisk;
+          }
+        }
+
+        if (day % 15 === 0) {
+          const progress = Math.round((day / totalDays) * 100);
+          statusElement.innerHTML = `
+            <strong>年間日陰率を計算中… ${progress}%</strong><br>
+            ${year}年、${intervalMinutes}分間隔で概算しています。
+          `;
+
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      }
+
+      const estimatedShadeRate =
+        daylightSamples > 0
+          ? (estimatedShadeSamples / daylightSamples) * 100
+          : 0;
+
+      const estimatedSunRate = 100 - estimatedShadeRate;
+      const settings = getPanelSettings();
+
+      latestReport = {
+        reportType: "年間日陰率（概算・初版）",
+        calculationYear: year,
+        latitude,
+        longitude,
+        panelWidthMeters: settings.width,
+        panelHeightMeters: settings.height,
+        panelAzimuthDegrees: settings.azimuth,
+        panelTiltDegrees: settings.tilt,
+        samplingIntervalMinutes: intervalMinutes,
+        daylightSampleCount: daylightSamples,
+        estimatedShadeRatePercent: estimatedShadeRate,
+        estimatedSunRatePercent: estimatedSunRate,
+        note:
+          "本レポートは太陽高度に基づく概算です。周辺PLATEAU建物との実際の遮蔽判定を行う高精度な日陰率ではありません。"
+      };
+
+      reportElement.style.display = "block";
+      reportElement.innerHTML = `
+        <strong>年間日陰レポート（概算）</strong><br>
+        対象年：${latestReport.calculationYear}年<br>
+        パネル位置：緯度 ${latitude.toFixed(6)} / 経度 ${longitude.toFixed(6)}<br>
+        パネル設定：幅 ${settings.width}m × 高さ ${settings.height}m、
+        方角 ${settings.azimuth}°、傾斜 ${settings.tilt}°<br>
+        計算間隔：${intervalMinutes}分<br>
+        <strong>推定日陰率：${estimatedShadeRate.toFixed(1)}%</strong><br>
+        推定日照率：${estimatedSunRate.toFixed(1)}%<br><br>
+        <small>
+          ※ この数値は初期版の概算です。周辺建物の形状を用いた実遮蔽計算ではありません。
+          設計・法的判断・発電量保証などには使用しないでください。
+        </small>
+      `;
+
+      statusElement.innerHTML =
+        "<strong>年間日陰レポートを作成しました</strong><br>CSVレポートを保存できます。";
+
+      calculateButton.disabled = false;
+      downloadReportButton.disabled = false;
+    }
+
+    /*****************************************************************
+     * CSVレポート出力
+     *****************************************************************/
+    function downloadCsvReport() {
+      if (!latestReport) {
+        alert("先に年間日陰率を計算してください。");
+        return;
+      }
+
+      const rows = [
+        ["項目", "値"],
+        ["レポート種別", latestReport.reportType],
+        ["対象年", latestReport.calculationYear],
+        ["緯度", latestReport.latitude],
+        ["経度", latestReport.longitude],
+        ["パネル幅（m）", latestReport.panelWidthMeters],
+        ["パネル高さ（m）", latestReport.panelHeightMeters],
+        ["パネル方角（度）", latestReport.panelAzimuthDegrees],
+        ["パネル傾斜（度）", latestReport.panelTiltDegrees],
+        ["計算間隔（分）", latestReport.samplingIntervalMinutes],
+        ["日照サンプル数", latestReport.daylightSampleCount],
+        ["推定日陰率（%）", latestReport.estimatedShadeRatePercent.toFixed(2)],
+        ["推定日照率（%）", latestReport.estimatedSunRatePercent.toFixed(2)],
+        ["注意事項", latestReport.note]
+      ];
+
+      const csvText =
+        "\uFEFF" +
+        rows
+          .map((row) =>
+            row
+              .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+              .join(",")
+          )
+          .join("\n");
+
+      const blob = new Blob([csvText], {
+        type: "text/csv;charset=utf-8;"
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `annual-shade-report-${latestReport.calculationYear}.csv`;
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      URL.revokeObjectURL(url);
+    }
+
+    /*****************************************************************
+     * イベント登録
      *****************************************************************/
     document
       .getElementById("addressButton")
       .addEventListener("click", searchAddress);
 
-    addressInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        searchAddress();
-      }
-    });
+    document
+      .getElementById("centerMapButton")
+      .addEventListener("click", centerMapInVisibleViewer);
 
     document
       .getElementById("northUpButton")
@@ -761,10 +1209,7 @@
 
     document
       .getElementById("applyButton")
-      .addEventListener("click", () => {
-        stopPlayback();
-        setSimulationTimeFromInputs();
-      });
+      .addEventListener("click", setSimulationTimeFromInputs);
 
     document
       .getElementById("playButton")
@@ -774,71 +1219,79 @@
       .getElementById("stopButton")
       .addEventListener("click", stopPlayback);
 
+    document
+      .getElementById("addPanelButton")
+      .addEventListener("click", beginPanelPlacement);
+
+    document
+      .getElementById("calculateButton")
+      .addEventListener("click", calculateAnnualShadeReport);
+
+    document
+      .getElementById("downloadReportButton")
+      .addEventListener("click", downloadCsvReport);
+
     mapToggle.addEventListener("change", toggleMapVisibility);
     modelToggle.addEventListener("change", toggleModelVisibility);
 
+    window.addEventListener("resize", () => {
+      viewer.resize();
+      updateCompass();
+    });
+
     /*****************************************************************
-     * 全国のPLATEAU建築物モデルを読み込む
+     * 全国PLATEAU建築物モデルの読み込み
      *****************************************************************/
     async function loadPlateauTiles() {
       try {
-        statusElement.textContent =
-          "全国のPLATEAU 3D建物データを準備しています…";
+        statusElement.innerHTML =
+          "PLATEAUの全国3D建物データを読み込んでいます…";
 
         const tileset = await Cesium.Cesium3DTileset.fromUrl(
           PLATEAU_ALL_BUILDINGS_URL,
           {
-            // 小さいほど精細になるが、動作は重くなる
             maximumScreenSpaceError: 16
           }
         );
 
-        // 建物同士の影を有効化
         tileset.shadows = Cesium.ShadowMode.ENABLED;
-
-        // 描画の安定性を優先する設定
         tileset.backFaceCulling = false;
         tileset.skipLevelOfDetail = false;
+        tileset.show = modelToggle.checked;
 
         plateauTileset = tileset;
-        plateauTileset.show = modelToggle.checked;
-
         viewer.scene.primitives.add(tileset);
 
-        // 初期表示地点：東京都武蔵野市桜堤2丁目付近
         viewer.camera.flyTo({
           destination: Cesium.Cartesian3.fromDegrees(
-            139.5410,
-            35.7215,
-            1000
+            139.541,
+            35.717,
+            900
           ),
           orientation: {
             heading: Cesium.Math.toRadians(0),
-            pitch: Cesium.Math.toRadians(-50),
+            pitch: Cesium.Math.toRadians(-55),
             roll: 0
           },
-          duration: 1
+          duration: 0
         });
 
         setSimulationTimeFromInputs();
         updateCompass();
 
         statusElement.innerHTML = `
-          <strong>読み込み成功</strong><br>
-          任意の住所を入力して「住所を表示」を押してください。<br>
-          PLATEAU配信地域では3D建物が表示されます。
+          <strong>準備ができました</strong><br>
+          住所を検索すると、その周辺へ移動します。
         `;
       } catch (error) {
         console.error(error);
-
         statusElement.innerHTML = `
-          <strong style="color:#c62828;">3D建物データの読み込みエラー</strong><br>
-          ${error.message}
+          <strong>3D建物データの読み込みに失敗しました</strong><br>
+          地図・住所検索は利用できます。通信環境を確認して再読み込みしてください。
         `;
       }
     }
 
-    // 起動時にPLATEAU建物データを読み込む
     loadPlateauTiles();
   </script>
 </body>
